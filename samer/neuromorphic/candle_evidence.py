@@ -8,11 +8,8 @@ from samer.market.historical_data import HistoricalCandle
 from samer.market.features import MarketFeatures
 from samer.market.regime import RegimeAssessment
 from samer.neuromorphic.evidence import SpecialistEvidence
+from samer.neuromorphic.multi_timeframe import calculate_multi_timeframe_momentum
 from samer.neuromorphic.replay import ReplayConfig
-
-
-def _bounded(value: Decimal) -> Decimal:
-    return max(Decimal("-1"), min(Decimal("1"), value))
 
 
 def build_candle_evidence(
@@ -23,38 +20,26 @@ def build_candle_evidence(
     *,
     config: ReplayConfig,
 ) -> tuple[SpecialistEvidence, SpecialistEvidence]:
-    """Build multi-horizon trend and volume-confirmation evidence.
+    """Build multi-timeframe trend and volume-confirmation evidence.
 
-    Volatility is used only as a confidence/risk modifier. It never casts a
-    directional bearish vote. The volume channel confirms the direction only
-    when current volume exceeds a configurable multiple of prior mean volume.
+    Direction comes from independently calculated 15m/1h/4h-equivalent
+    momentum. Candle volume is only a confirmation proxy; it is not trade
+    aggressor flow. Volatility modifies confidence and never votes bearish.
     """
     observed = features.observed_at_ms
     expiry = observed + config.evidence_ttl_ms
-    returns: list[tuple[Decimal, Decimal]] = []
-    if features.return_bps is not None:
-        returns.append((features.return_bps, Decimal("0.50")))
-    if len(prior) >= 4:
-        base = prior[-4].close
-        returns.append(((candle.close - base) / base * Decimal("10000"), Decimal("0.30")))
-    if len(prior) >= 16:
-        base = prior[-16].close
-        returns.append(((candle.close - base) / base * Decimal("10000"), Decimal("0.20")))
-
-    weight_sum = sum((weight for _, weight in returns), Decimal("0"))
-    if weight_sum:
-        trend_raw = sum((value / scale * weight for (value, weight), scale in zip(
-            returns, (Decimal("25"), Decimal("50"), Decimal("100"))
-        )), Decimal("0")) / weight_sum
-        trend_value = _bounded(trend_raw)
-        trend_confidence = min(Decimal("1"), abs(trend_value))
-        if regime.label == "high_volatility":
-            trend_confidence *= Decimal("0.5")
-        trend_reasons = ("multi_horizon_momentum",)
-    else:
-        trend_value = Decimal("0")
+    momentum = calculate_multi_timeframe_momentum(candle, prior)
+    trend_value = momentum.score
+    trend_confidence = min(Decimal("1"), abs(trend_value)) * momentum.agreement
+    if regime.label == "high_volatility":
+        trend_confidence *= Decimal("0.5")
+    trend_reasons = (
+        "multi_timeframe_momentum",
+        "available_horizons_" + "_".join(str(item) for item in momentum.available_horizons),
+    )
+    if not momentum.components:
         trend_confidence = Decimal("0")
-        trend_reasons = ("insufficient_momentum_history",)
+        trend_reasons += ("insufficient_momentum_history",)
 
     prior_volumes = [item.volume for item in prior[-32:]]
     average_volume = (
@@ -69,7 +54,7 @@ def build_candle_evidence(
             (volume_ratio - config.volume_surge_ratio) / config.volume_surge_ratio
             + Decimal("0.25"),
         )
-        volume_reasons = ("above_baseline_volume_confirms_direction",)
+        volume_reasons = ("candle_volume_confirms_direction_not_trade_flow",)
     else:
         volume_value = Decimal("0")
         volume_confidence = Decimal("0")
