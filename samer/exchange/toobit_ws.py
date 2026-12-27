@@ -192,3 +192,63 @@ async def stream_order_book_reconnecting(
             yield snapshot
     finally:
         await stream.aclose()
+
+
+def parse_toobit_trade_message(message: dict, *, expected_symbols: set[str] | None = None):
+    """Parse documented USDT-M public trade frames into validated trade prints.
+
+    Official docs define data[].m=true as buy and false as sell. They do not
+    explicitly state that m identifies the taker/aggressor; downstream code
+    must preserve this as exchange-reported trade side only.
+    """
+    from decimal import Decimal, InvalidOperation
+    from samer.neuromorphic.trade_flow import TradePrint
+
+    if not isinstance(message, dict) or message.get("topic") != "trade":
+        raise ValueError("expected a Toobit trade topic envelope")
+    symbol = message.get("symbol")
+    if not isinstance(symbol, str) or not symbol:
+        raise ValueError("trade envelope requires a symbol")
+    if expected_symbols is not None and symbol not in expected_symbols:
+        raise ValueError("trade symbol was not subscribed")
+    rows = message.get("data")
+    if not isinstance(rows, list):
+        raise ValueError("trade data must be an array")
+
+    parsed = []
+    seen_ids: set[str] = set()
+    previous_timestamp = -1
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ValueError("trade rows must be objects")
+        trade_id = row.get("v")
+        timestamp = row.get("t")
+        raw_price = row.get("p")
+        raw_quantity = row.get("q")
+        maker_flag = row.get("m")
+        if not isinstance(trade_id, str) or not trade_id or trade_id in seen_ids:
+            raise ValueError("trade ID v must be a unique non-empty string per frame")
+        if isinstance(timestamp, bool) or not isinstance(timestamp, (int, str)):
+            raise ValueError("trade timestamp t must be integer milliseconds")
+        try:
+            timestamp_ms = int(timestamp)
+            price = Decimal(str(raw_price))
+            quantity = Decimal(str(raw_quantity))
+        except (ValueError, TypeError, InvalidOperation, OverflowError):
+            raise ValueError("invalid trade timestamp, price, or quantity") from None
+        if timestamp_ms < 0 or timestamp_ms < previous_timestamp:
+            raise ValueError("trade timestamps must be non-negative and chronological")
+        if type(maker_flag) is not bool:
+            raise ValueError("trade side flag m must be a boolean")
+        if not price.is_finite() or price <= 0 or not quantity.is_finite() or quantity <= 0:
+            raise ValueError("trade price and quantity must be finite and positive")
+        parsed.append(TradePrint(
+            timestamp_ms=timestamp_ms,
+            price=price,
+            quantity=quantity,
+            trade_side="buy" if maker_flag else "sell",
+            trade_id=trade_id,
+        ))
+        seen_ids.add(trade_id)
+        previous_timestamp = timestamp_ms
+    return tuple(parsed)
