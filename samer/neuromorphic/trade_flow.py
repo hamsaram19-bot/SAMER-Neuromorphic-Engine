@@ -17,7 +17,7 @@ class TradePrint:
     price: Decimal
     quantity: Decimal
     trade_side: str
-    trade_id: str | None = None
+    exchange_reference: str | None = None
 
 
 @dataclass(frozen=True)
@@ -45,7 +45,6 @@ def aggregate_trade_flow(
     if len(rows) < minimum_trades:
         raise ValueError("insufficient trade prints")
     previous = -1
-    seen_ids: set[str] = set()
     buy = Decimal("0")
     sell = Decimal("0")
     for item in rows:
@@ -54,10 +53,6 @@ def aggregate_trade_flow(
         if item.timestamp_ms < previous:
             raise ValueError("trade prints must be chronological")
         previous = item.timestamp_ms
-        if item.trade_id is not None:
-            if not item.trade_id or item.trade_id in seen_ids:
-                raise ValueError("trade IDs must be non-empty and unique within a window")
-            seen_ids.add(item.trade_id)
         if (not item.price.is_finite() or item.price <= 0
                 or not item.quantity.is_finite() or item.quantity <= 0):
             raise ValueError("trade price and quantity must be finite and positive")
