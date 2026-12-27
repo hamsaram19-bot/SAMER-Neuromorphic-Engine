@@ -16,7 +16,7 @@ def candles():
         asset="BTC", symbol="BTCUSDT", interval="15m",
         open_time_ms=(i + 1) * 900000,
         open=price, high=price + Decimal("0.2"), low=price - Decimal("0.2"),
-        close=price, volume=Decimal("10"),
+        close=price, volume=Decimal("30") if i % 3 == 0 else Decimal("10"),
     ) for i, price in enumerate(prices))
 
 
@@ -32,7 +32,11 @@ def test_candle_replay_does_not_fabricate_order_book_and_is_deterministic():
     assert all(record.features.visible_bid_quantity == 0 for record in first)
     assert all(record.features.visible_ask_quantity == 0 for record in first)
     assert all("ohlcv_only_no_order_book" in record.features.reason_codes for record in first)
-    assert all(next(item for item in record.specialists if item.channel == "liquidity").confidence == 0
+    assert all({item.channel for item in record.specialists} == {"trend", "volume"}
+               for record in first)
+    assert all(record.fusion.valid_channels in (("trend", "volume"), ())
+               for record in first)
+    assert any(next(item for item in record.specialists if item.channel == "volume").confidence > 0
                for record in first)
 
 
@@ -56,6 +60,7 @@ def test_cost_is_deducted_from_each_candidate():
         data, config=WalkForwardConfig(warmup_bars=3, test_window_bars=20,
                                       round_trip_cost_bps=Decimal("2")),
     )
+    assert zero.metrics.candidates > 0
     assert costly.metrics.candidates == zero.metrics.candidates
     assert costly.metrics.total_net_bps == zero.metrics.total_net_bps - Decimal("2") * zero.metrics.candidates
 
