@@ -6,7 +6,7 @@ import argparse
 import calendar
 import json
 import sys
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -38,11 +38,17 @@ def main() -> int:
 
     now = datetime.now(timezone.utc)
     now_ms = int(now.timestamp() * 1000)
-    end_ms = (now_ms // STEP_MS) * STEP_MS - STEP_MS
-    start_moment = subtract_calendar_months(now, args.months)
+    # Binance Vision daily files are published the following day. End at
+    # yesterday's final closed 15m candle to avoid treating today's not-yet-
+    # published archive as a historical data gap.
+    collection_end = datetime.combine(
+        now.date() - timedelta(days=1), time(23, 45), tzinfo=timezone.utc
+    )
+    end_ms = int(collection_end.timestamp() * 1000)
+    start_moment = subtract_calendar_months(collection_end, args.months)
     start_ms = (int(start_moment.timestamp() * 1000) // STEP_MS) * STEP_MS
     start_day = datetime.fromtimestamp(start_ms / 1000, tz=timezone.utc).date()
-    end_day = datetime.fromtimestamp(end_ms / 1000, tz=timezone.utc).date()
+    end_day = collection_end.date()
     retrieved_at_ms = now_ms
 
     args.output.mkdir(parents=True, exist_ok=True)
