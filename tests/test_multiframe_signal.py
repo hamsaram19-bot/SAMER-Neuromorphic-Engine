@@ -32,6 +32,7 @@ def make_candles(count=80, *, start=0, step=Decimal("0.12")):
 
 
 def test_higher_timeframe_context_uses_only_completed_utc_bars():
+    # UTC epoch boundaries prevent partial aggregation from leaking forward.
     data = make_candles(40)
     before_8h = extract_multiframe_features(data[:31])
     at_8h_close = extract_multiframe_features(data[:32])
