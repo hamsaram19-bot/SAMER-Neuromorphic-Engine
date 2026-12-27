@@ -68,6 +68,19 @@ class SupabaseREST:
             raise RuntimeError("Supabase latest-candle query returned an invalid response")
         return int(rows[0]["open_time_ms"]) if rows else None
 
+    def earliest_open_time(self, asset: str) -> int | None:
+        query = urlencode({
+            "select": "open_time_ms",
+            "asset": f"eq.{asset}",
+            "interval": f"eq.{INTERVAL}",
+            "order": "open_time_ms.asc",
+            "limit": "1",
+        })
+        rows = self.request("GET", query)
+        if not isinstance(rows, list):
+            raise RuntimeError("Supabase earliest-candle query returned an invalid response")
+        return int(rows[0]["open_time_ms"]) if rows else None
+
     def upsert(self, rows: list[dict]) -> None:
         for start in range(0, len(rows), UPSERT_BATCH):
             self.request("POST", "on_conflict=asset,interval,open_time_ms", rows[start:start + UPSERT_BATCH])
@@ -83,6 +96,52 @@ def _db_rows(report, fetched_at: str) -> list[dict]:
     } for c in report.candles]
 
 
+def _fetch_backward_pages(client, asset: str, symbol: str, start: int, end: int) -> list:
+    """Fetch the newest page first, moving endTime backward until start/retention."""
+    step = INTERVAL_MS[INTERVAL]
+    cursor_end = end
+    pages = []
+    while cursor_end >= start:
+        page_rows = client.klines(
+            asset, INTERVAL, start_time=start, end_time=cursor_end, limit=PAGE_LIMIT,
+        )
+        if not isinstance(page_rows, list):
+            raise ValueError("Toobit returned an invalid candle page")
+        filtered = [
+            row for row in page_rows
+            if isinstance(row, (list, tuple)) and row
+            and start <= int(row[0]) <= cursor_end
+        ]
+        if not filtered:
+            # The exchange may not retain the requested older history.
+            break
+        filtered.sort(key=lambda row: int(row[0]))
+        page = validate_klines(filtered, asset=asset, symbol=symbol, interval=INTERVAL)
+        if page.gaps:
+            raise ValueError("Toobit page contains an internal candle gap")
+        if page.last_open_time_ms != cursor_end:
+            raise ValueError("Toobit page did not reach the requested end candle")
+        pages.insert(0, filtered)
+        if page.first_open_time_ms <= start:
+            break
+        if len(filtered) < PAGE_LIMIT:
+            # A short contiguous page before the requested start indicates
+            # the oldest history currently exposed by the exchange.
+            break
+        next_end = page.first_open_time_ms - step
+        if next_end >= cursor_end:
+            raise ValueError("Toobit backward pagination made no progress")
+        cursor_end = next_end
+
+    rows = [row for page in pages for row in page]
+    if not rows:
+        return []
+    report = validate_klines(rows, asset=asset, symbol=symbol, interval=INTERVAL)
+    if report.gaps or report.last_open_time_ms != end:
+        raise ValueError("Toobit historical range is incomplete or contains gaps")
+    return rows
+
+
 def collect_asset(client, db: SupabaseREST, asset: str, server_time_ms: int) -> dict:
     contract = client.eligible_contracts().get(asset)
     symbol = contract.get("symbol") if isinstance(contract, dict) else None
@@ -91,57 +150,77 @@ def collect_asset(client, db: SupabaseREST, asset: str, server_time_ms: int) -> 
     step = INTERVAL_MS[INTERVAL]
     last_closed = (server_time_ms // step) * step - step
     previous = db.latest_open_time(asset)
-    bootstrap = previous is None
-    start = max(0, last_closed - (BOOTSTRAP_CANDLES - 1) * step) if bootstrap else previous + step
+    earliest = db.earliest_open_time(asset)
+    target_start = max(0, last_closed - (BOOTSTRAP_CANDLES - 1) * step)
+
+    if previous is None:
+        rows = _fetch_backward_pages(client, asset, symbol, target_start, last_closed)
+        if not rows:
+            raise ValueError("Toobit returned no candles for the requested bootstrap range")
+        report = validate_klines(rows, asset=asset, symbol=symbol, interval=INTERVAL)
+        fetched_at = datetime.now(timezone.utc).isoformat()
+        records = _db_rows(report, fetched_at)
+        db.upsert(records)
+        return {
+            "status": "bootstrapped",
+            "asset": asset,
+            "symbol": symbol,
+            "appended_count": len(records),
+            "first_open_time_ms": report.first_open_time_ms,
+            "last_open_time_ms": report.last_open_time_ms,
+            "coverage": "exchange_retention_limited" if report.first_open_time_ms > target_start else "requested_window",
+        }
+
+    # Backfill older candles before the current database floor. This is safe
+    # because the primary key makes the operation idempotent.
+    if earliest is not None and earliest > target_start:
+        backfill_end = earliest - step
+        backfill = _fetch_backward_pages(client, asset, symbol, target_start, backfill_end)
+        if backfill:
+            report = validate_klines(backfill, asset=asset, symbol=symbol, interval=INTERVAL)
+            if report.last_open_time_ms != backfill_end:
+                raise ValueError("historical backfill does not join the existing database range")
+            db.upsert(_db_rows(report, datetime.now(timezone.utc).isoformat()))
+            return {
+                "status": "backfilled",
+                "asset": asset,
+                "symbol": symbol,
+                "appended_count": len(report.candles),
+                "first_open_time_ms": report.first_open_time_ms,
+                "last_open_time_ms": report.last_open_time_ms,
+                "coverage": "requested_window" if report.first_open_time_ms == target_start else "exchange_retention_limited",
+            }
+        # No older candles are exposed by the exchange; continue normal live
+        # collection without inventing or deleting historical data.
+
+    start = previous + step
     if start > last_closed:
         return {"status": "up_to_date", "asset": asset, "appended_count": 0,
                 "last_open_time_ms": previous}
-
     expected = (last_closed - start) // step + 1
-    if not bootstrap and expected > PAGE_LIMIT:
+    if expected > PAGE_LIMIT:
         raise ValueError("incremental catch-up exceeds one safe API page; recover gap manually")
-    cursor = start
-    all_rows = []
-    first_page = True
-    while cursor <= last_closed:
-        page_rows = client.klines(asset, INTERVAL, start_time=cursor,
-                                  end_time=last_closed, limit=PAGE_LIMIT)
-        if not isinstance(page_rows, list) or not page_rows:
-            raise ValueError("Toobit returned no candles for a non-empty range")
-        filtered = [row for row in page_rows if isinstance(row, (list, tuple)) and row
-                    and cursor <= int(row[0]) <= last_closed]
-        if not filtered:
-            raise ValueError("Toobit pagination made no forward progress")
-        page = validate_klines(filtered, asset=asset, symbol=symbol, interval=INTERVAL)
-        if page.gaps:
-            raise ValueError("Toobit page contains an internal candle gap")
-        if not first_page and page.first_open_time_ms != cursor:
-            raise ValueError("Toobit pages are not contiguous")
-        first_page = False
-        all_rows.extend(filtered)
-        page_last = page.last_open_time_ms
-        if page_last == last_closed:
-            break
-        if len(filtered) < PAGE_LIMIT or page_last < cursor:
-            raise ValueError("Toobit pagination stopped before latest closed candle")
-        cursor = page_last + step
-
-    report = validate_klines(all_rows, asset=asset, symbol=symbol, interval=INTERVAL)
-    if report.gaps or report.last_open_time_ms != last_closed:
-        raise ValueError("Toobit candle range is incomplete or contains gaps")
-    if not bootstrap and (report.first_open_time_ms != start or len(report.candles) != expected):
-        raise ValueError("incremental candle range does not exactly continue database history")
-    fetched_at = datetime.now(timezone.utc).isoformat()
-    records = _db_rows(report, fetched_at)
+    page_rows = client.klines(asset, INTERVAL, start_time=start,
+                              end_time=last_closed, limit=PAGE_LIMIT)
+    if not isinstance(page_rows, list) or not page_rows:
+        raise ValueError("Toobit returned no candles for a non-empty incremental range")
+    filtered = [row for row in page_rows if isinstance(row, (list, tuple)) and row
+                and start <= int(row[0]) <= last_closed]
+    filtered.sort(key=lambda row: int(row[0]))
+    report = validate_klines(filtered, asset=asset, symbol=symbol, interval=INTERVAL)
+    if report.gaps or report.first_open_time_ms != start or report.last_open_time_ms != last_closed or len(report.candles) != expected:
+        raise ValueError("incremental candle range is incomplete or contains gaps")
+    records = _db_rows(report, datetime.now(timezone.utc).isoformat())
     db.upsert(records)
     return {
-        "status": "bootstrapped" if bootstrap else "appended",
-        "asset": asset, "symbol": symbol, "appended_count": len(records),
+        "status": "appended",
+        "asset": asset,
+        "symbol": symbol,
+        "appended_count": len(records),
         "first_open_time_ms": report.first_open_time_ms,
         "last_open_time_ms": report.last_open_time_ms,
-        "coverage": "exchange_retention_limited" if bootstrap and len(records) < BOOTSTRAP_CANDLES else "requested_window",
+        "coverage": "requested_window" if earliest is not None and earliest <= target_start else "exchange_retention_limited",
     }
-
 
 def main() -> int:
     url = os.environ.get("SUPABASE_URL", "").strip()
