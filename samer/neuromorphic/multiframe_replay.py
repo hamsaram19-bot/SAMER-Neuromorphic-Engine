@@ -45,6 +45,7 @@ def replay_multiframe_shadow(
         if previous_time is not None and candle.open_time_ms - previous_time != 900_000:
             raise ValueError("15m replay input must be contiguous and chronological")
         history.append(candle)
+        history = history[-64:]
         features = extract_multiframe_features(history, config=config)
         specialists = build_multiframe_evidence(features, config=config)
         fusion = fuse_evidence(
