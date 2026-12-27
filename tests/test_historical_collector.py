@@ -27,6 +27,10 @@ def test_collects_pages_and_archives_exact_contract_symbol(tmp_path):
     )
     assert manifest["candle_count"] == 3
     assert manifest["symbol"] == "BTC-SWAP-USDT"
+    import json
+    persisted = json.loads((tmp_path / "btc.manifest.json").read_text())
+    assert persisted["requested_start_time_ms"] == 0
+    assert persisted["requested_end_time_ms"] == 120_000
     assert len(source.calls) == 2
     assert source.calls[1][2] == 120_000
 
