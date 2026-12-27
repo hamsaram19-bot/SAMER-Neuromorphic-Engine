@@ -69,3 +69,16 @@ The historical collector pages backward from the requested end timestamp. Each a
 ### Observed public historical coverage
 
 A live collection run on 2026-12-27 confirmed active linear USDT-M symbols for BTC, ETH, SOL, TRX, and XAU. The six-month 15m request expected 17,569 candles per symbol. The endpoint yielded 3,499 contiguous candles per symbol, from 2026-11-21 10:00 UTC to 2026-12-27 20:30 UTC (19.9157% coverage); a direct query for the oldest requested window returned no rows. The collector records each dataset as partial, including missing counts and SHA-256. Do not feed these partial artifacts to a six-month walk-forward evaluation. The run artifact is retained in GitHub Actions for 30 days.
+
+
+## Supplemental mark-price and index-price history probe
+
+The read-only client exposes:
+- `GET /quote/v1/markPrice/klines` using the exact verified futures contract symbol;
+- `GET /quote/v1/index/klines` using the documented index-pair form derived from the verified contract underlying and quote asset when the live metadata's index field contains only the base asset.
+
+Both APIs accept `from`, `to`, `interval`, and `limit` (maximum 2000). Their data is not traded contract OHLCV and does not provide traded volume.
+
+A live probe on 2026-12-27 tested the oldest 10-day segment of the six-month 15m request and a recent-window control for BTC, ETH, SOL, TRX, and XAU. All five assets returned zero rows in the oldest window for both mark and index price. All five returned five rows in the recent control for both endpoints. Therefore the endpoints are reachable but do not supply the missing oldest segment; they cannot complete the six-month historical dataset.
+
+A separate Binance cross-venue dataset is a possible research benchmark, not a Toobit substitute. Any such data must retain venue, instrument type, contract identity, and source provenance and must not be used to claim Toobit execution-price, traded-volume, fee, or funding results.
