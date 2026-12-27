@@ -1,3 +1,4 @@
+# Re-run collection after the runner import-path fix.
 name: collect-historical-dataset
 on:
   push:
