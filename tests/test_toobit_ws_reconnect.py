@@ -1,4 +1,5 @@
 import asyncio
+import time
 from decimal import Decimal
 
 import pytest
@@ -40,7 +41,7 @@ def test_reconnecting_market_stream_retries_and_resets_health(monkeypatch):
 
 def sample_snapshot():
     return {"topic": "depth", "f": True, "data": [{
-        "s": "BTC-SWAP-USDT", "t": 1768300458706, "v": "12345_18",
+        "s": "BTC-SWAP-USDT", "t": int(time.time() * 1000), "v": "12345_18",
         "b": [["100", "2"], ["99", "3"]],
         "a": [["101", "4"], ["102", "5"]],
     }]}
@@ -55,7 +56,6 @@ def test_parse_depth_snapshot_uses_decimal_and_full_book_levels():
 
 
 @pytest.mark.parametrize("mutate", [
-    lambda m: m.update(f=False),
     lambda m: m["data"][0].update(b=[["101", "1"]]),
     lambda m: m["data"][0].update(a=[["99", "1"]]),
     lambda m: m["data"][0].update(b=[["100", "0"]]),
@@ -90,3 +90,24 @@ def test_depth_reconnect_rejects_non_unique_version_as_sequence():
         with pytest.raises(ValueError, match="not guaranteed unique"):
             await anext(stream)
     asyncio.run(scenario())
+
+
+def test_depth_stream_rejects_non_initial_frame_after_connect(monkeypatch):
+    async def scenario():
+        frame = sample_snapshot()
+        frame["f"] = False
+        monkeypatch.setattr(ws_module, "stream_market", lambda symbols, topic: items([frame]))
+        stream = ws_module.stream_market_checked(
+            ["BTC-SWAP-USDT"], timestamp_extractor=lambda m: m["data"][0]["t"], topic="depth"
+        )
+        with pytest.raises(ws_module.MarketFeedUnhealthy, match="missing_initial_depth_snapshot"):
+            await anext(stream)
+    asyncio.run(scenario())
+
+
+def test_subsequent_depth_frames_are_replacement_snapshots():
+    second = sample_snapshot()
+    second["f"] = False
+    second["data"][0]["b"] = [["100", "1"]]
+    parsed = parse_depth_snapshot(second)
+    assert parsed.bids == ((Decimal("100"), Decimal("1")),)
