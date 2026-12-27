@@ -9,6 +9,9 @@ description = "Safety-first Toobit USDT-M trading engine"
 requires-python = ">=3.11"
 dependencies = []
 
+[project.optional-dependencies]
+dev = ["pytest>=8,<9"]
+
 [tool.setuptools.packages.find]
 include = ["samer*"]
 
