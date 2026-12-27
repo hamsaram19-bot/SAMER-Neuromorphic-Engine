@@ -82,3 +82,10 @@ Both APIs accept `from`, `to`, `interval`, and `limit` (maximum 2000). Their dat
 A live probe on 2026-12-27 tested the oldest 10-day segment of the six-month 15m request and a recent-window control for BTC, ETH, SOL, TRX, and XAU. All five assets returned zero rows in the oldest window for both mark and index price. All five returned five rows in the recent control for both endpoints. Therefore the endpoints are reachable but do not supply the missing oldest segment; they cannot complete the six-month historical dataset.
 
 A separate Binance cross-venue dataset is a possible research benchmark, not a Toobit substitute. Any such data must retain venue, instrument type, contract identity, and source provenance and must not be used to claim Toobit execution-price, traded-volume, fee, or funding results.
+
+
+## Bounded public trade-stream probe
+
+`scripts/probe_toobit_trade_stream.py` performs a short, public-only connection to the documented USDT-M `trade` topic. It resolves exact currently eligible contract symbols through public `exchangeInfo`, subscribes to BTC/ETH/SOL/TRX/XAU when available, validates incoming frames with `parse_toobit_trade_message`, and emits aggregate counts and timestamp bounds only. It does not save raw prints, use API credentials, access account streams, or submit orders.
+
+The GitHub Actions workflow `.github/workflows/toobit-public-trade-probe.yml` runs this bounded probe for relevant pull-request changes and can also be started manually. Its artifact is a short-lived schema/availability diagnostic, not a market-history dataset. A successful connection confirms only that the public transport and observed payloads were reachable during that window; it does not establish historical completeness, aggressor-side semantics, execution quality, or strategy profitability.
