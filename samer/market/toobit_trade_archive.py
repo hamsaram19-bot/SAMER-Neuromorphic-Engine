@@ -75,7 +75,8 @@ def write_trade_archive(
         "first_trade_timestamp_ms": min(timestamps) if timestamps else None,
         "last_trade_timestamp_ms": max(timestamps) if timestamps else None,
         "trades_jsonl_sha256": digest,
-        "buyer_is_maker_semantics": "WS m cross-checked against REST ibm on observed samples; taker side is inverse",
+        "buyer_is_maker_semantics": "provisional WS m to REST ibm mapping; one opposite exact-tuple match observed; not exchange-confirmed",
+        "trade_side_signal_eligible": False,
         "exchange_reference_semantics": "opaque; not used for deduplication or sequence validation",
     }
     manifest_tmp.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
