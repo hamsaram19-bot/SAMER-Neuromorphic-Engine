@@ -69,3 +69,14 @@ The frozen baseline was then evaluated on the untouched final 30% (5,270 observa
 At 20 bps, average net expectancy was also negative for every asset. The locked holdout therefore confirms the no-go decision. The model was **not promoted**, and no live or Toobit configuration was changed.
 
 Evidence: [calibration workflow run #4](https://github.com/hamsaram19-bot/SAMER-Neuromorphic-Engine/actions/runs/52172817591), report artifact `binance-signal-calibration-report` (30-day retention).
+
+
+## Next signal architecture — multi-timeframe plus real trade-flow contract
+
+The research branch introduces a separate causal multi-timeframe component. It computes normalized returns over 1, 4 and 16 closed 15m bars (15m, 1h and 4h horizons), reports directional agreement, and uses that agreement to qualify trend confidence. The candle replay now consumes this component rather than embedding the horizon arithmetic in the evidence builder.
+
+A separate `trade_flow` module defines a strict contract for real trade prints. It aggregates buy/sell notional imbalance only when each print already has an authoritative aggressor side, a valid timestamp, price and quantity. It rejects missing/ambiguous side labels, out-of-window timestamps, non-chronological data and insufficient samples.
+
+**Important integration boundary:** the existing Toobit `trade` WebSocket topic is available as a transport, but its exact message schema and aggressor-side semantics have not been verified in this repository. Therefore this phase does not guess field names, wire this evidence into live decisions, or treat candle volume as order flow. The trade-flow specialist remains an isolated, testable research interface until an authoritative Toobit schema is verified and mapped by an explicit adapter.
+
+No order routing, credentials, Toobit execution permissions, persistent state, or live settings are changed. This branch is research-only; its model still requires a new walk-forward comparison before any promotion decision.
