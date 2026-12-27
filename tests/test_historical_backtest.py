@@ -94,3 +94,15 @@ def test_rejects_gaps_mixed_symbols_bad_costs_and_bad_funding():
         run_historical_backtest(data, config=cfg(), funding_events=(
             FundingEvent("BTCUSDT", 123, D("0.01"), D("100")),
         ))
+
+
+def test_regular_and_special_funding_records_at_same_settlement_are_both_applied():
+    data = tape()
+    events = (
+        FundingEvent("BTCUSDT", 22 * 900_000, D("0.001"), D("122")),
+        FundingEvent("BTCUSDT", 22 * 900_000, D("0.002"), D("122")),
+    )
+    report = run_historical_backtest(data, config=cfg(), funding_events=events)
+    charged = [t for t in report.trades if t.funding_payment != 0]
+    assert charged
+    assert sum((t.funding_payment for t in charged), D("0")) == report.metrics.funding_paid
