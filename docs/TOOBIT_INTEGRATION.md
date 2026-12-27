@@ -23,3 +23,10 @@ The adapter exposes no order placement, cancellation, leverage mutation, margin 
 
 ## Runtime
 Install optional WebSocket support with `pip install -e ".[ws,dev]"`. REST read-only functionality uses the Python standard library. Never put API credentials in source, state.json, or logs. Use a read-only API key for this phase.
+
+
+## Order-book snapshot safety
+
+The USDT-M WebSocket `depth` topic provides partial-book snapshots with bid/ask levels, a source timestamp (`t`), an informational version string (`v`), and a first-frame marker (`f`). Each reconnect starts from a new first snapshot (`f=true`); the consumer replaces the prior partial book atomically with that snapshot. Prices and quantities are parsed with `Decimal`, and malformed, stale, empty-sided, duplicate, non-monotonic, or crossed books are rejected.
+
+The REST `GET /quote/v1/depth` response contains timestamp and levels but no shared sequence identifier. The `diffDepth` WebSocket topic provides incremental changes (zero quantity deletes a level), while its `v` version is explicitly not guaranteed unique. Therefore this engine does **not** merge REST depth with `diffDepth`, does not infer sequence continuity from `v`, and does not expose a reconstructed full-depth book. It uses only complete, bounded WebSocket partial-depth snapshots and replaces the local view on every accepted frame. A reconnect is accepted only after a fresh first snapshot. Trading remains disabled.
