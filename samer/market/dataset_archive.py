@@ -76,7 +76,7 @@ def archive_report(
             "trades": candle.trades,
         }
         lines.append(json.dumps(item, sort_keys=True, separators=(",", ":")))
-    data = ("\\n".join(lines) + "\\n").encode("utf-8")
+    data = ("\n".join(lines) + "\n").encode("utf-8")
     digest = hashlib.sha256(data).hexdigest()
     manifest = {
         "schema_version": 1, "source": source,
@@ -92,7 +92,7 @@ def archive_report(
         "requested_start_time_ms": requested_start_time_ms,
         "requested_end_time_ms": requested_end_time_ms,
     }
-    manifest_bytes = (json.dumps(manifest, sort_keys=True, indent=2) + "\\n").encode("utf-8")
+    manifest_bytes = (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode("utf-8")
     # Write data first; publish manifest last as the commit marker.
     _atomic_write(data_path, data)
     try:
