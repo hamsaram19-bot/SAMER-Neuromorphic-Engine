@@ -11,6 +11,7 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<9"]
+ws = ["websockets>=13,<16"]
 
 [tool.setuptools.packages.find]
 include = ["samer*"]
