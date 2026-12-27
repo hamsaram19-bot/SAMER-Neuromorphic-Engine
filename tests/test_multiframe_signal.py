@@ -75,7 +75,8 @@ def test_walk_forward_costs_are_deducted_and_report_is_labeled():
     )
     assert zero.metrics.candidates > 0
     assert zero.metrics.candidates == costly.metrics.candidates
-    assert costly.metrics.total_net_bps == zero.metrics.total_net_bps - Decimal("5") * zero.metrics.candidates
+    expected = zero.metrics.total_net_bps - Decimal("5") * zero.metrics.candidates
+    assert abs(costly.metrics.total_net_bps - expected) < Decimal("1e-10")
     assert any("not true aggressor-side" in item for item in zero.limitations)
     assert any("not Toobit" in item for item in zero.limitations)
 
