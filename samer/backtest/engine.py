@@ -92,6 +92,13 @@ class BacktestFold:
 
 
 @dataclass(frozen=True)
+class ValidationAssessment:
+    status: str
+    positive_fold_ratio: Decimal
+    reason_codes: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class BacktestReport:
     symbol: str
     interval: str
@@ -99,6 +106,7 @@ class BacktestReport:
     execution_model: str
     config: BacktestConfig
     metrics: BacktestMetrics
+    validation: ValidationAssessment
     trades: tuple[BacktestTrade, ...]
     folds: tuple[BacktestFold, ...]
     equity_curve: tuple[tuple[int, Decimal], ...]
@@ -296,7 +304,8 @@ def run_historical_backtest(
                 exit_reason=exit_reason, holding_bars=i - p.entry_index + 1,
             )
             trades.append(trade)
-            fold_index = min((fid for fid, start, end in fold_ranges if start <= p.entry_index < end), default=0)
+            decision_index = p.entry_index - 1
+            fold_index = min((fid for fid, start, end in fold_ranges if start <= decision_index < end), default=0)
             fold_trades.setdefault(fold_index, []).append(trade)
             position = None
 
@@ -325,7 +334,8 @@ def run_historical_backtest(
                 exit_reason="end_of_data", holding_bars=i - p.entry_index + 1,
             )
             trades.append(trade)
-            fold_index = min((fid for fid, start, end in fold_ranges if start <= p.entry_index < end), default=0)
+            decision_index = p.entry_index - 1
+            fold_index = min((fid for fid, start, end in fold_ranges if start <= decision_index < end), default=0)
             fold_trades.setdefault(fold_index, []).append(trade)
             position = None
             equity_curve[-1] = (candle.open_time_ms + 900_000, cash)
@@ -348,10 +358,27 @@ def run_historical_backtest(
             observations=end - start, trades=len(ft), net_pnl=sum((t.net_pnl for t in ft), D("0")),
             win_rate_pct=D(wins) / D(len(ft)) * D("100") if ft else None,
         ))
+    positive_fold_ratio = (D(sum(1 for fold in folds if fold.net_pnl > 0)) / D(len(folds))) if folds else D("0")
+    validation_reasons = []
+    if metrics.trades < 30:
+        validation_reasons.append("insufficient_trade_sample")
+    if metrics.net_pnl <= 0:
+        validation_reasons.append("net_pnl_not_positive")
+    if metrics.profit_factor is None or metrics.profit_factor < D("1.1"):
+        validation_reasons.append("profit_factor_below_1_1")
+    if metrics.max_drawdown_pct > D("20"):
+        validation_reasons.append("max_drawdown_above_20_pct")
+    if positive_fold_ratio < D("0.6"):
+        validation_reasons.append("less_than_60_pct_positive_folds")
+    validation = ValidationAssessment(
+        status="RESEARCH_PASS_NOT_LIVE" if not validation_reasons else "REJECTED_OR_INSUFFICIENT",
+        positive_fold_ratio=positive_fold_ratio,
+        reason_codes=tuple(validation_reasons) if validation_reasons else ("research_thresholds_met_not_live_authorization",),
+    )
     return BacktestReport(
         symbol=symbol, interval=interval, source_classification=source_classification,
         execution_model="next-bar-open; adverse spread/slippage; per-side fee; OHLC stop/target with stop-first ambiguity; optional timestamped funding",
-        config=config, metrics=metrics, trades=tuple(trades), folds=tuple(folds),
+        config=config, metrics=metrics, validation=validation, trades=tuple(trades), folds=tuple(folds),
         equity_curve=tuple(equity_curve),
         data_limitations=(
             "OHLCV prices are historical observations, not exchange-confirmed fills.",
