@@ -2,7 +2,7 @@
 
 A compact, safety-first trading system for **Toobit USDT-M Futures**, designed from a clean slate.
 
-> **Current status: Phase 4 shadow evaluation foundation implemented; acceptance remains open pending real historical data and calibration.** The repository includes validated runtime/state foundations, Toobit read-only REST/WebSocket connectivity, feed health/reconnect controls, snapshot order-book storage, deterministic market features, specialist evidence fusion, prefix-safe replay, and chronological walk-forward reporting. No real-market profitability claim is made. Live order submission is not implemented or enabled.
+> **Current status: Phase 4 shadow evaluation foundation implemented; six-month Binance research data is accepted and OHLCV walk-forward evaluation is being run. Calibration and independent validation remain open.** The repository includes validated runtime/state foundations, Toobit read-only REST/WebSocket connectivity, feed health/reconnect controls, snapshot order-book storage, deterministic market features, specialist evidence fusion, prefix-safe replay, and chronological walk-forward reporting. No real-market profitability claim is made. Live order submission is not implemented or enabled.
 
 ## Mission
 
@@ -86,12 +86,3 @@ Historical-data foundation: public Toobit USDT-M kline retrieval is metadata-gat
 - An OHLCV-only candle replay and walk-forward runner now evaluates each asset separately with explicit 0/5/10/20 bps round-trip cost sensitivity scenarios. It does not fabricate order-book data or execute trades.
 
 See [Binance historical data](docs/BINANCE_HISTORICAL_DATA.md), [Walk-Forward methodology](docs/BINANCE_WALK_FORWARD.md), [completed data collection](https://github.com/hamsaram19-bot/SAMER-Neuromorphic-Engine/actions/runs/52170824006), and the `scripts/evaluate_binance_walk_forward.py` runner.
-
-
-## Historical research data status
-
-- Toobit six-month 15m archive: partial, not accepted.
-- Binance USDⓈ-M six-month 15m archive: complete for BTC, ETH, SOL, TRX, and XAU; 17,569 candles per symbol, 100% coverage, no gaps. This is a separate research dataset, not Toobit data.
-- Integrity checks: all daily ZIP checksums verified; all normalized dataset SHA-256 manifests independently matched.
-
-See [Binance historical data](docs/BINANCE_HISTORICAL_DATA.md) and [the completed collection run](https://github.com/hamsaram19-bot/SAMER-Neuromorphic-Engine/actions/runs/52170824006).
