@@ -37,7 +37,7 @@ jobs:
         run: python scripts/collect_historical_dataset.py --months 6 --interval 15m --output artifacts/toobit_historical
       - name: Collect 180-day Toobit public funding history and mark prices
         continue-on-error: true
-        run: python scripts/collect_toobit_funding_history.py --lookback-days 180 --output artifacts/toobit_funding_history
+        run: python scripts/collect_toobit_funding_history.py --lookback-days 60 --output artifacts/toobit_funding_history
       - name: Run Toobit historical backtest on verified contiguous partial windows
         run: |
           python scripts/run_historical_backtest.py \
