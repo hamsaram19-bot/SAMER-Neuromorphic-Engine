@@ -39,7 +39,7 @@ def test_multi_timeframe_rejects_future_or_mixed_symbol_input():
         )
 
 
-def test_trade_flow_aggregates_exchange_reported_side_not_aggressor():
+def test_trade_flow_aggregates_inferred_taker_side_from_buyer_maker_flag():
     rows = (
         TradePrint(100, Decimal("10"), Decimal("2"), False, "1"),
         TradePrint(110, Decimal("10"), Decimal("1"), True, "2"),
@@ -60,7 +60,7 @@ def test_trade_flow_aggregates_exchange_reported_side_not_aggressor():
 def test_trade_flow_fails_closed_for_bad_or_insufficient_data():
     with pytest.raises(ValueError, match="insufficient"):
         aggregate_trade_flow((), start_ms=1, end_ms=2)
-    with pytest.raises(ValueError, match="documented"):
+    with pytest.raises(ValueError, match="buyer_is_maker"):
         aggregate_trade_flow(
             tuple(TradePrint(i, Decimal("1"), Decimal("1"), "unknown")
                   for i in range(1, 6)),
