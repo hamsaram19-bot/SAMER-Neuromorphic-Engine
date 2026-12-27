@@ -1,4 +1,4 @@
-# Re-run collection after the runner import-path fix.
+# Re-run collection after enforcing backward pagination and coverage completeness.
 name: collect-historical-dataset
 on:
   push:
