@@ -122,7 +122,8 @@ async def probe(duration_seconds: int) -> dict:
                     continue
                 result["frames"] += 1
                 for trade in parsed:
-                    counts[asset][trade.trade_side] += 1
+                    counts[asset][f"taker_{trade.taker_side}"] += 1
+                    counts[asset]["buyer_is_maker_true" if trade.buyer_is_maker else "buyer_is_maker_false"] += 1
                     counts[asset]["parsed"] += 1
                     timestamps.append(trade.timestamp_ms)
                     result["trades"] += 1
@@ -131,7 +132,7 @@ async def probe(duration_seconds: int) -> dict:
                     candidates = rest_reference[asset].get(key, [])
                     if candidates:
                         ibm = candidates.pop()
-                        ws_m_true = trade.trade_side == "buy"
+                        ws_m_true = trade.buyer_is_maker
                         counts[asset]["rest_ws_exact_matches"] += 1
                         if ws_m_true == ibm:
                             counts[asset]["ws_m_matches_rest_ibm"] += 1
