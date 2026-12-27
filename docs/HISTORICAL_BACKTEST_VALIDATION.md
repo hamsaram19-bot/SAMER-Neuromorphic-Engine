@@ -73,4 +73,4 @@ The position-level Toobit run used 10,000 USDT initial equity independently per 
 
 All five symbols were rejected by the validation gate because the six-month market history is incomplete. In addition, TRX's profit factor (1.090) is below the 1.10 threshold. The four other symbols also had negative net PnL and profit factor below 1.0. Positive TRX PnL on this short sample is not sufficient evidence to promote the strategy.
 
-Artifact: GitHub Actions run 52177973710, `toobit-historical-backtest-validation`. It contains the five candle archives, five funding archives and full trade-level report. This is a recent-window diagnostic, not a six-month Toobit backtest and not proof of actual fills.
+Artifact: GitHub Actions run 52178216373, `toobit-historical-backtest-validation` (1.11 MB, SHA-256 verified by the GitHub artifact service). The run completed the full test, data collection, backtest, Safe Bootstrap, and artifact upload steps successfully. It contains the five candle archives, five funding archives and full trade-level report. This is a recent-window diagnostic, not a six-month Toobit backtest and not proof of actual fills.
