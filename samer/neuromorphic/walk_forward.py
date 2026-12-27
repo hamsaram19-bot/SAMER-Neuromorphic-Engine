@@ -118,6 +118,7 @@ def evaluate_walk_forward(
     mids = tuple(compute_order_book_metrics(item).mid_price for item in events)
     all_trades: list[_Trade] = []
     regime_trades: dict[str, list[_Trade]] = {}
+    regime_observations: dict[str, int] = {}
     folds: list[WalkForwardFold] = []
     test_start = config.warmup_bars
     fold_index = 0
@@ -131,6 +132,7 @@ def evaluate_walk_forward(
         fold_trades: list[_Trade] = []
         for index in range(test_start, test_end):
             record = records[index]
+            regime_observations[record.regime.label] = regime_observations.get(record.regime.label, 0) + 1
             if record.gate.phase != "CANDIDATE" or record.fusion.score == 0:
                 continue
             forward_return = (mids[index + 1] - mids[index]) / mids[index] * Decimal("10000")
@@ -160,8 +162,8 @@ def evaluate_walk_forward(
         metrics=_metrics(evaluated_observations, all_trades),
         folds=tuple(folds),
         by_regime=tuple(
-            (label, _metrics(len(trades), trades))
-            for label, trades in sorted(regime_trades.items())
+            (label, _metrics(regime_observations[label], regime_trades.get(label, [])))
+            for label in sorted(regime_observations)
         ),
         limitations=(
             "Signals use current and prior observations only; outcome uses the next observation.",
