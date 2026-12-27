@@ -51,6 +51,7 @@ class BacktestTrade:
     exit_price: Decimal
     quantity: Decimal
     notional: Decimal
+    leverage_at_entry: Decimal
     gross_pnl: Decimal
     entry_fee: Decimal
     exit_fee: Decimal
@@ -125,6 +126,7 @@ class _Position:
     target_price: Decimal
     entry_fee: Decimal
     risk_cash: Decimal
+    leverage_at_entry: Decimal
     funding_payment: Decimal = D("0")
 
 
@@ -253,7 +255,8 @@ def run_historical_backtest(
                 target = entry * (D("1") + D(pending_side) * config.take_profit_pct / D("100"))
                 cash -= entry_fee
                 position = _Position(pending_side, i, candle.open_time_ms, entry, qty,
-                                     notional, stop, target, entry_fee, risk_cash)
+                                     notional, stop, target, entry_fee, risk_cash,
+                                     notional / cash)
             pending_side = None
 
         # Funding is charged only at exact bar-open funding timestamps while
@@ -298,7 +301,8 @@ def run_historical_backtest(
                 symbol=symbol, side="long" if p.side == 1 else "short",
                 entry_time_ms=p.entry_time_ms, exit_time_ms=candle.open_time_ms + 900_000,
                 entry_price=p.entry_price, exit_price=exit_price, quantity=p.quantity,
-                notional=p.notional, gross_pnl=gross, entry_fee=p.entry_fee,
+                notional=p.notional, leverage_at_entry=p.leverage_at_entry,
+                gross_pnl=gross, entry_fee=p.entry_fee,
                 exit_fee=exit_fee, funding_payment=p.funding_payment, net_pnl=net,
                 return_on_initial_risk_pct=(net / p.risk_cash * D("100")) if p.risk_cash else D("0"),
                 exit_reason=exit_reason, holding_bars=i - p.entry_index + 1,
