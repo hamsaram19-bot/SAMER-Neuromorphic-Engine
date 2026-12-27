@@ -11,6 +11,7 @@ from pathlib import Path
 from samer.exchange.toobit import ToobitReadOnlyClient
 from samer.exchange.toobit_ws import WS_URL, parse_toobit_trade_message
 from samer.market.toobit_trade_archive import write_trade_archive
+from samer.neuromorphic.trade_flow import TradePrint
 
 
 def utc_now() -> str:
@@ -31,7 +32,7 @@ async def collect(duration_seconds: int, output_dir: Path) -> dict:
     if not symbols:
         raise RuntimeError("no eligible allowlisted Toobit USDT-M contracts found")
 
-    captured: list[tuple[str, object]] = []
+    captured: list[tuple[str, TradePrint]] = []
     per_symbol: dict[str, int] = {asset: 0 for asset in symbols}
     frames = 0
     errors: list[str] = []
@@ -94,15 +95,16 @@ async def collect(duration_seconds: int, output_dir: Path) -> dict:
                     errors.append(f"schema_rejected:{type(exc).__name__}")
                     continue
                 frames += 1
-                received_at_ms = int(time.time() * 1000)
+                cap_reached = False
                 for trade in parsed:
                     captured.append((symbols[asset], trade))
                     per_symbol[asset] += 1
                     if len(captured) >= 200_000:
                         status = "stopped_at_safety_trade_cap"
-                        raise StopAsyncIteration
-    except StopAsyncIteration:
-        pass
+                        cap_reached = True
+                        break
+                if cap_reached:
+                    break
     except Exception as exc:
         status = "partial_after_transport_error" if captured else "transport_error"
         errors.append(type(exc).__name__)
