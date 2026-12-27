@@ -1,0 +1,52 @@
+name: Multi-timeframe Flow Proxy Research
+
+on:
+  push:
+    branches:
+      - research/multiframe-flow-proxy
+    paths:
+      - "samer/market/multiframe_features.py"
+      - "samer/neuromorphic/multiframe_*.py"
+      - "scripts/evaluate_multiframe_binance.py"
+      - "tests/test_multiframe_signal.py"
+      - ".github/workflows/evaluate-multiframe-flow-proxy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install project and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Download verified Binance Vision archive
+        uses: actions/download-artifact@v4
+        with:
+          name: binance-vision-usdm-15m-6mo
+          repository: hamsaram19-bot/SAMER-Neuromorphic-Engine
+          run-id: 52170824006
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/binance_vision_historical
+      - name: Run unit tests and safe bootstrap
+        run: |
+          python -m pytest -q
+          python deploy.py
+      - name: Evaluate frozen multi-timeframe flow-proxy signal
+        run: |
+          python scripts/evaluate_multiframe_binance.py \
+            --data-dir artifacts/binance_vision_historical \
+            --output artifacts/multiframe_flow_proxy
+      - name: Upload research report
+        uses: actions/upload-artifact@v4
+        with:
+          name: multiframe-flow-proxy-report
+          path: artifacts/multiframe_flow_proxy/multiframe-flow-proxy-report.json
+          retention-days: 30
