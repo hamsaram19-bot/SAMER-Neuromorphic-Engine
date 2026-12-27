@@ -79,7 +79,7 @@ def test_risk_and_leverage_caps_are_enforced():
         tape(), config=cfg(risk_per_trade_pct=D("5"), max_leverage=D("0.2")),
     )
     assert report.metrics.exposure_limited_entries > 0
-    assert all(t.notional <= D("10000") * D("0.2") * D("1.001") for t in report.trades)
+    assert all(t.leverage_at_entry <= D("0.2") for t in report.trades)
 
 
 def test_rejects_gaps_mixed_symbols_bad_costs_and_bad_funding():
