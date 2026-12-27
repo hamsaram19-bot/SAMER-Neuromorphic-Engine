@@ -111,3 +111,18 @@ The first probe's corrected inferred taker-side counts are the inverse: taker se
 The parser and trade-flow aggregation now represent maker side explicitly and derive taker side as its inverse. This specialist remains isolated from candle replay, signal fusion and execution. Short-window REST/WS agreement does not establish a continuous complete history, exchange-wide guarantees, execution quality or profitability.
 
 Artifacts: GitHub Actions runs `52175686476` (initial schema probe), `52175885782` (first REST/WS side cross-check), and `52176059956` (repeat side cross-check). Each diagnostic artifact is retained for 7 days. Unit CI passed 132 tests on the corrected parser/flow implementation and `deploy.py` reported `SAFE_BOOTSTRAP`, with live execution not permitted. The separate six-month Binance OHLCV walk-forward also completed successfully; its negative net results remain unchanged and the multi-timeframe model is not approved for promotion.
+
+
+## First normalized Toobit public trade dataset
+
+The new bounded collector workflow completed a 60-second subscription on 2026-12-27. It saved 702 normalized public trade prints across all five verified contracts, from 363 valid frames, with no parser/transport errors. Per-symbol counts: BTC 279, ETH 146, SOL 118, TRX 77, XAU 82. The inferred taker-side totals in this sample were 330 buys and 372 sells; this short snapshot is not a predictive signal.
+
+The subscription's initial recent-trades batch means exchange timestamps span 2026-12-27 21:43:11.055 UTC through 21:47:40.713 UTC, although the active collection window was 21:46:40.671–21:47:45.939 UTC. The dataset preserves that distinction and does not claim complete coverage of the timestamp span.
+
+Archive manifest:
+- SHA-256 of trades.jsonl: `4e99a9a3e76d698457ec0c293e332d415e86be6c76b8f270293a38614231e1f5`
+- 702 rows; independent downloaded-artifact verification reproduced the same SHA-256 and line count.
+- Public prints only; no API credentials, account stream, user/account identifiers, or orders.
+- The exchange reference `v` remains opaque and is not used for deduplication.
+
+Artifact: GitHub Actions run `52176276869`, `toobit-public-trade-dataset`, 30-day retention. This is a small seed sample only. It is not sufficient for model training or a Toobit-specific walk-forward evaluation. The manual workflow supports a bounded five-minute collection; repeated captures must be accumulated with explicit provenance and gap checks before research use.
