@@ -87,7 +87,7 @@ def replay_candles_shadow(
             minimum_confidence=config.minimum_confidence,
         )
         output.append(CandleReplayRecord(
-            candle.symbol, candle.open_time_ms, features, regime,
+            candle.symbol, features.observed_at_ms, features, regime,
             specialists, fusion, gate,
         ))
         previous_close = candle.close
