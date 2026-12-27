@@ -23,7 +23,7 @@ from samer.market.historical_data import INTERVAL_MS, validate_klines
 
 ASSETS = ("BTC", "ETH", "SOL", "TRX", "XAU")
 INTERVAL = "15m"
-BOOTSTRAP_CANDLES = 5760
+BOOTSTRAP_CANDLES = 2880  # 30 days at 15-minute intervals
 PAGE_LIMIT = 1000
 UPSERT_BATCH = 500
 TABLE = "toobit_ohlcv"
@@ -227,6 +227,7 @@ def collect_asset(client, db: SupabaseREST, asset: str, server_time_ms: int) -> 
         "last_open_time_ms": report.last_open_time_ms,
         "coverage": "requested_window" if earliest is not None and earliest <= target_start else "exchange_retention_limited",
     }
+
 
 def main() -> int:
     url = os.environ.get("SUPABASE_URL", "").strip()
