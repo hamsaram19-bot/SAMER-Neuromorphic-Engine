@@ -23,6 +23,9 @@ def test_archive_writes_data_manifest_and_checksum(tmp_path):
     manifest_path = tmp_path / "btc_1m.manifest.json"
     assert data_path.exists() and manifest_path.exists()
     assert manifest["candle_count"] == 2
+    assert manifest["expected_candle_count"] == 2
+    assert manifest["missing_candle_count"] == 0
+    assert manifest["coverage_ppm"] == 1_000_000
     assert manifest["sha256"] == hashlib.sha256(data_path.read_bytes()).hexdigest()
     parsed = [json.loads(line) for line in data_path.read_text().splitlines()]
     assert parsed[0]["close"] == "101"
@@ -43,3 +46,14 @@ def test_archive_requires_provenance_and_valid_timestamp(tmp_path):
         archive_report(report, tmp_path / "one", source="", retrieved_at_ms=1)
     with pytest.raises(ValueError):
         archive_report(report, tmp_path / "two", source="toobit", retrieved_at_ms=-1)
+
+
+def test_archive_reports_missing_leading_and_trailing_coverage(tmp_path):
+    report = make_report()
+    manifest = archive_report(
+        report, tmp_path / "partial", source="toobit", retrieved_at_ms=3,
+        requested_start_time_ms=0, requested_end_time_ms=180_000,
+    )
+    assert manifest["expected_candle_count"] == 4
+    assert manifest["missing_candle_count"] == 2
+    assert manifest["coverage_ppm"] == 500_000
