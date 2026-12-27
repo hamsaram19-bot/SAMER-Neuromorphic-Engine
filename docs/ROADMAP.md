@@ -161,3 +161,6 @@ Acceptance:
 
 
 **Replay implementation slice:** `replay_shadow` replays one symbol in strictly increasing event-time order. Each record is computed from its current snapshot and prior observations only; prefix replay must exactly match the same prefix of a longer replay. Mixed-symbol and non-monotonic streams are rejected. The replay is pure, read-only, and restricted to OBSERVE/CANDIDATE outputs.
+
+
+**Walk-forward evaluation slice:** chronological expanding-prefix replay with contiguous out-of-sample windows; candidate direction at observation t is scored against the next observation's mid-price change. Round-trip cost is explicit caller input and deducted per candidate. Reports include candidate coverage, win rate, gross/net bps, cumulative net bps, drawdown and regime-separated results. This is a one-interval mid-price study, not executable-fill or profitability proof.
