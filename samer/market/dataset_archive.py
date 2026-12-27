@@ -41,6 +41,7 @@ def archive_report(
     report: DataQualityReport, destination: str | Path, *, source: str,
     retrieved_at_ms: int, requested_start_time_ms: int | None = None,
     requested_end_time_ms: int | None = None,
+    source_metadata: dict[str, object] | None = None,
 ) -> dict[str, object]:
     """Atomically write validated candles and a provenance/checksum manifest.
 
@@ -50,6 +51,11 @@ def archive_report(
     """
     if not source or not isinstance(source, str):
         raise ValueError("source provenance is required")
+    if source_metadata is not None and (
+        not isinstance(source_metadata, dict)
+        or any(not isinstance(key, str) or not key for key in source_metadata)
+    ):
+        raise ValueError("source_metadata must be a string-keyed object")
     if retrieved_at_ms < 0:
         raise ValueError("retrieval timestamp must be non-negative")
     if (requested_start_time_ms is None) != (requested_end_time_ms is None):
@@ -106,6 +112,7 @@ def archive_report(
         "expected_candle_count": expected_count,
         "missing_candle_count": missing_count,
         "coverage_ppm": coverage_ppm,
+        "source_metadata": source_metadata or {},
     }
     manifest_bytes = (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode("utf-8")
     # Write data first; publish manifest last as the commit marker.
