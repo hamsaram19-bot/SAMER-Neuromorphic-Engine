@@ -89,3 +89,21 @@ A separate Binance cross-venue dataset is a possible research benchmark, not a T
 `scripts/probe_toobit_trade_stream.py` performs a short, public-only connection to the documented USDT-M `trade` topic. It resolves exact currently eligible contract symbols through public `exchangeInfo`, subscribes to BTC/ETH/SOL/TRX/XAU when available, validates incoming frames with `parse_toobit_trade_message`, and emits aggregate counts and timestamp bounds only. It does not save raw prints, use API credentials, access account streams, or submit orders.
 
 The GitHub Actions workflow `.github/workflows/toobit-public-trade-probe.yml` runs this bounded probe for relevant pull-request changes and can also be started manually. Its artifact is a short-lived schema/availability diagnostic, not a market-history dataset. A successful connection confirms only that the public transport and observed payloads were reachable during that window; it does not establish historical completeness, aggressor-side semantics, execution quality, or strategy profitability.
+
+
+### Observed public trade-stream probe — 2026-12-27
+
+A bounded 25-second read-only probe ran from GitHub Actions against the documented USDT-M public endpoint `wss://stream.toobit.com/quote/ws/v1`. Public `exchangeInfo` resolved all five allowlisted contracts and the subscription received 149 valid trade-topic frames containing 467 parsed trade prints. No parser errors or unexpected-symbol frames were recorded. No credentials were used, no raw trade payloads were retained, and no orders were submitted.
+
+| Contract | Parsed prints | `m=true` documented buy | `m=false` documented sell |
+|---|---:|---:|---:|
+| BTC-SWAP-USDT | 152 | 70 | 82 |
+| ETH-SWAP-USDT | 104 | 59 | 45 |
+| SOL-SWAP-USDT | 82 | 44 | 38 |
+| TRX-SWAP-USDT | 61 | 29 | 32 |
+| XAU-SWAP-USDT | 68 | 40 | 28 |
+| **Total** | **467** | **242** | **225** |
+
+Observed exchange trade timestamps ranged from 2026-12-27 21:38:16.697 UTC to 21:42:04.734 UTC. The first timestamp predates the probe start because the subscription includes an initial recent-trades batch. This short observation confirms the public transport, current symbol mapping, payload field types, and parser compatibility for the observed sample only. It is not a continuous capture, a complete historical dataset, a proof of aggressor-side semantics, or a profitability/execution test.
+
+Artifact: GitHub Actions run `52175686476`, artifact `toobit-public-trade-probe` (7-day retention). Unit CI passed 130 tests and `deploy.py` reported `SAFE_BOOTSTRAP`, with live execution not permitted. The separate six-month Binance OHLCV walk-forward also completed successfully; its negative net results remain unchanged and the multi-timeframe model is not approved for promotion.
