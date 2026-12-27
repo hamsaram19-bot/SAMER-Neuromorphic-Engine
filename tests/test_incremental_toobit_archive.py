@@ -101,3 +101,25 @@ def test_requires_verified_linear_contract_metadata(tmp_path):
             MissingContract([]), asset="BTC", interval="1m",
             archive_base=tmp_path / "missing", retrieved_at_ms=240_000,
         )
+
+
+
+def test_two_month_bootstrap_paginates_in_safe_api_pages(tmp_path):
+    base = tmp_path / "btc_1m_rolling"
+    step = 60_000
+    first = [row(ts * step) for ts in range(2, 1002)]
+    second = [row(ts * step) for ts in range(1002, 2002)]
+    third = [row(ts * step) for ts in range(2002, 2004)]
+    client = FakeClient([first, second, third])
+
+    result = update_toobit_incremental_archive(
+        client, asset="BTC", interval="1m", archive_base=base,
+        retrieved_at_ms=2004 * step, bootstrap_candles=2002, page_limit=1000,
+    )
+
+    assert result["status"] == "bootstrapped"
+    assert result["candle_count"] == 2002
+    assert result["first_open_time_ms"] == 2 * step
+    assert result["last_open_time_ms"] == 2003 * step
+    assert result["history_is_complete_since_requested_start"] is True
+    assert [call[2] for call in client.calls] == [2 * step, 1002 * step, 2002 * step]
