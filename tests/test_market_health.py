@@ -1,4 +1,5 @@
 from samer.exchange.market_health import MarketDataHealth
+from samer.exchange.toobit_ws import MarketFeedUnhealthy, validate_market_message
 
 
 def test_fresh_market_data_is_accepted():
@@ -40,3 +41,40 @@ def test_sequence_validation_is_opt_in():
     health = MarketDataHealth()
     assert health.observe(10_000, now_ms=10_000).sequence_ok
     assert health.observe(10_001, now_ms=10_001).sequence_ok
+
+
+def test_message_validator_uses_explicit_field_extractors():
+    result = validate_market_message(
+        {"data": {"eventTime": "10000", "sequence": "4"}},
+        timestamp_extractor=lambda message: message["data"]["eventTime"],
+        sequence_extractor=lambda message: message["data"]["sequence"],
+        now_ms=10_500,
+    )
+    assert result.fresh and result.sequence_ok
+
+
+def test_message_validator_fails_closed_on_missing_metadata():
+    result = validate_market_message(
+        {"data": {}},
+        timestamp_extractor=lambda message: message["data"]["eventTime"],
+        now_ms=10_500,
+    )
+    assert not result.fresh
+    assert result.reason == "invalid_market_metadata"
+
+
+def test_message_validator_detects_sequence_gap():
+    checker = MarketDataHealth()
+    extract_ts = lambda message: message["data"]["eventTime"]
+    extract_seq = lambda message: message["data"]["sequence"]
+    first = validate_market_message(
+        {"data": {"eventTime": 10_000, "sequence": 1}},
+        extract_ts, extract_seq, checker, now_ms=10_000,
+    )
+    second = validate_market_message(
+        {"data": {"eventTime": 10_001, "sequence": 3}},
+        extract_ts, extract_seq, checker, now_ms=10_001,
+    )
+    assert first.sequence_ok
+    assert not second.sequence_ok
+    assert second.reason == "sequence_gap_or_replay"
