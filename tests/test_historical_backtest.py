@@ -5,7 +5,7 @@ import pytest
 
 from samer.market.historical_data import HistoricalCandle
 from samer.backtest.engine import (
-    BacktestConfig, FundingEvent, run_historical_backtest,
+    BacktestConfig, ContractRules, FundingEvent, run_historical_backtest,
 )
 
 
@@ -115,3 +115,38 @@ def test_partial_history_can_run_for_diagnostics_but_never_passes_validation():
     )
     assert report.validation.status == "REJECTED_OR_INSUFFICIENT"
     assert "market_history_not_complete_or_source_unverified" in report.validation.reason_codes
+
+
+
+def test_toobit_contract_multiplier_and_quantity_filters_are_applied():
+    rules = ContractRules(
+        contract_multiplier=D("0.001"),
+        min_underlying_qty=D("0.0001"),
+        underlying_step_size=D("0.0001"),
+        contract_qty_precision=D("0.1"),
+        min_notional_usdt=D("0"),
+    )
+    report = run_historical_backtest(tape(), config=cfg(contract_rules=rules))
+    assert report.trades
+    for trade in report.trades:
+        assert trade.quantity == trade.contract_quantity * trade.contract_multiplier
+        assert trade.quantity % rules.underlying_step_size == 0
+        assert trade.contract_quantity % rules.contract_qty_precision == 0
+
+
+def test_exchange_minimum_quantity_rejects_untradeable_entries():
+    rules = ContractRules(
+        contract_multiplier=D("0.001"),
+        min_underlying_qty=D("1000"),
+        underlying_step_size=D("0.0001"),
+        contract_qty_precision=D("0.1"),
+    )
+    report = run_historical_backtest(tape(), config=cfg(contract_rules=rules))
+    assert report.metrics.trades == 0
+    assert report.metrics.exchange_rule_rejected_entries > 0
+
+
+def test_contract_rules_reject_invalid_precision():
+    rules = ContractRules(contract_multiplier=D("0"), contract_qty_precision=D("0"))
+    with pytest.raises(ValueError, match="quantity increments"):
+        run_historical_backtest(tape(), config=cfg(contract_rules=rules))
