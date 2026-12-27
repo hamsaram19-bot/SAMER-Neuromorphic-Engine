@@ -4,9 +4,9 @@ on:
     branches: [main]
     paths:
       - .github/workflows/collect-binance-historical-data.yml
-      - scripts/collect_binance_historical_dataset.py
-      - samer/exchange/binance_futures.py
-      - samer/market/binance_historical_collector.py
+      - scripts/collect_binance_vision_dataset.py
+      - scripts/probe_binance_vision.py
+      - samer/market/binance_vision_archive.py
       - samer/market/historical_data.py
       - samer/market/dataset_archive.py
   workflow_dispatch:
@@ -15,18 +15,20 @@ permissions:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Collect six months of public USDⓈ-M 15m candles
-        run: python scripts/collect_binance_historical_dataset.py --months 6 --interval 15m --output artifacts/binance_historical
-      - name: Upload independent Binance dataset
+      - name: Probe official public archive access for all five symbols
+        run: python scripts/probe_binance_vision.py
+      - name: Collect six months of official Binance Vision USD-M 15m archives
+        run: python scripts/collect_binance_vision_dataset.py --months 6 --workers 4 --output artifacts/binance_vision_historical
+      - name: Upload independent Binance Vision dataset
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: binance-usdm-15m-6mo
-          path: artifacts/binance_historical/
+          name: binance-vision-usdm-15m-6mo
+          path: artifacts/binance_vision_historical/
           retention-days: 30
