@@ -145,3 +145,46 @@ async def stream_market_reconnecting(
 
     async for message in reconnecting_stream(factory, policy):
         yield message
+
+
+async def stream_order_book_reconnecting(
+    symbols: list[str],
+    timestamp_extractor: TimestampExtractor,
+    store,
+    reconnect_policy=None,
+) -> AsyncIterator:
+    """Yield validated partial-book snapshots and invalidate on every disconnect.
+
+    This is a partial-depth view only. It never merges REST snapshots with
+    diffDepth deltas and never treats the Toobit v field as a sequence.
+    """
+    from samer.exchange.order_book_store import OrderBookStore
+    from samer.exchange.reconnect import ReconnectPolicy, reconnecting_stream
+
+    if not symbols or not isinstance(store, OrderBookStore):
+        raise ValueError("symbols and an OrderBookStore are required")
+    policy = reconnect_policy or ReconnectPolicy()
+
+    async def factory():
+        store.clear(symbols)
+
+        async def consume():
+            try:
+                async for message in stream_market_checked(
+                    symbols=symbols,
+                    timestamp_extractor=timestamp_extractor,
+                    topic="depth",
+                ):
+                    snapshot = parse_depth_snapshot(message)
+                    if snapshot.symbol not in symbols:
+                        raise ValueError("Depth snapshot symbol was not subscribed")
+                    store.replace(snapshot)
+                    yield snapshot
+            finally:
+                # Runs immediately when the transport fails or is cancelled.
+                store.clear(symbols)
+
+        return consume()
+
+    async for snapshot in reconnecting_stream(factory, policy):
+        yield snapshot
