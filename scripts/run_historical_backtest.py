@@ -86,7 +86,7 @@ def main() -> int:
 
     results = {
         "engine": "SAMER_HISTORICAL_BACKTEST_VALIDATION_V1",
-        "source": "BINANCE_VISION_OFFICIAL_PUBLIC_DATA",
+        "source": "BINANCE_VISION_OFFICIAL_PUBLIC_DATA" if args.venue == "binance" else "TOOBIT_PUBLIC_USDTM_MARKET_DATA",
         "venue": args.venue.upper(),
         "market": "USDT-M Futures" if args.venue == "toobit" else "USD-M Futures",
         "signal": "existing causal candle replay; shadow candidate score direction",
