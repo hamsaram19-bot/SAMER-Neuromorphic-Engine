@@ -61,3 +61,6 @@ This path is public/read-only and does not use API credentials or expose order m
 ## Paginated dataset archive
 
 `collect_and_archive` requests a caller-bounded inclusive time range in pages of at most 1000 candles, advances by one interval from the last returned open timestamp, and stops on an empty/short page. Every page must progress chronologically. The validated result is written as deterministic JSONL with Decimal values serialized as strings; a manifest records source, exact contract symbol, interval, retrieval time, requested range, candle count, explicit gaps, and SHA-256. Data is written atomically and the manifest is published last as the archive commit marker. Existing archive paths are never overwritten. The collector is a library capability; no unattended or live data download is implied until a caller supplies a time range and destination.
+
+
+The historical collector pages backward from the requested end timestamp. Each archived manifest includes expected/missing candle counts and coverage in parts per million; a dataset is complete only when the requested aligned range is fully covered. Partial archives remain labeled partial and must not be used as a full six-month walk-forward dataset.
