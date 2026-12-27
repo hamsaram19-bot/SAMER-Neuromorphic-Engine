@@ -1,0 +1,57 @@
+name: Historical Backtest and Validation Engine
+
+on:
+  pull_request:
+    paths:
+      - "samer/backtest/**"
+      - "samer/neuromorphic/candle_replay.py"
+      - "samer/neuromorphic/candle_evidence.py"
+      - "samer/neuromorphic/multi_timeframe.py"
+      - "samer/market/historical_data.py"
+      - "samer/market/binance_dataset.py"
+      - "scripts/run_historical_backtest.py"
+      - "tests/test_historical_backtest.py"
+      - ".github/workflows/historical-backtest-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  historical-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install project and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run unit tests
+        run: python -m pytest -q
+      - name: Download accepted six-month OHLCV research dataset
+        uses: actions/download-artifact@v4
+        with:
+          name: binance-vision-usdm-15m-6mo
+          repository: hamsaram19-bot/SAMER-Neuromorphic-Engine
+          run-id: 52170824006
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/binance_vision_historical
+      - name: Run historical backtest and validation
+        run: |
+          python scripts/run_historical_backtest.py \
+            --data-dir artifacts/binance_vision_historical \
+            --output artifacts/historical_backtest \
+            --fee-bps-per-side 2 \
+            --spread-bps-per-side 1 \
+            --slippage-bps-per-side 1
+      - name: Verify safe bootstrap
+        run: python deploy.py
+      - name: Upload historical backtest report
+        uses: actions/upload-artifact@v4
+        with:
+          name: historical-backtest-validation-report
+          path: artifacts/historical_backtest/historical-backtest-validation.json
+          retention-days: 30
