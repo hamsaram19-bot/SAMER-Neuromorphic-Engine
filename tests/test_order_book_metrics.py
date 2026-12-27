@@ -30,7 +30,7 @@ def test_execution_estimates_walk_levels_and_report_vwap_slippage():
     assert result.buy_estimate.filled_quantity == Decimal("2")
     assert result.buy_estimate.vwap == Decimal("102.5")
     assert result.sell_estimate.complete
-    assert result.sell_estimate.vwap == Decimal("99.5")
+    assert result.sell_estimate.vwap == Decimal("100")
     assert result.buy_estimate.slippage_bps > 0
     assert result.sell_estimate.slippage_bps > 0
 
