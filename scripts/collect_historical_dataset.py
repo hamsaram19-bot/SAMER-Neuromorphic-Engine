@@ -65,6 +65,16 @@ def main() -> int:
             }
             continue
         try:
+            probe_end = min(start_time + step * 999, end_time)
+            probe_page = client.klines(
+                asset, args.interval, start_time=start_time,
+                end_time=probe_end, limit=1000,
+            )
+            probe_times = [
+                int(row[0]) for row in probe_page
+                if isinstance(row, (list, tuple)) and row
+                and start_time <= int(row[0]) <= probe_end
+            ]
             manifest = collect_and_archive(
                 client, asset=asset, interval=args.interval,
                 start_time_ms=start_time, end_time_ms=end_time,
@@ -78,6 +88,13 @@ def main() -> int:
                 "expected_candles": manifest["expected_candle_count"],
                 "missing_candles": manifest["missing_candle_count"],
                 "coverage_ppm": manifest["coverage_ppm"],
+                "oldest_window_probe": {
+                    "requested_start_time_ms": start_time,
+                    "requested_end_time_ms": probe_end,
+                    "returned": len(probe_times),
+                    "first_open_time_ms": min(probe_times) if probe_times else None,
+                    "last_open_time_ms": max(probe_times) if probe_times else None,
+                },
                 "gaps": len(manifest["gaps"]),
                 "sha256": manifest["sha256"],
                 "manifest": f"{asset.lower()}_{args.interval}_{args.months}mo.manifest.json",
