@@ -41,7 +41,7 @@ The system is not intended to imitate biological intelligence literally or requi
 Python 3.11+:
 
 ```bash
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,ws]"
 python deploy.py
 python -m pytest
 ```
@@ -53,6 +53,9 @@ Copy `.env.example` into a private environment configuration only for local deve
 - `samer/config.py`: validated environment settings.
 - `samer/state_store.py`: atomic, versioned JSON state persistence.
 - `samer/exchange/base.py`: asynchronous exchange adapter contract.
+- `samer/exchange/toobit.py`: read-only signed REST client and live contract metadata validation.
+- `samer/exchange/toobit_ws.py`: optional public market WebSocket stream.
+- `docs/TOOBIT_INTEGRATION.md`: verified API paths and safety boundary.
 - `deploy.py`: safe preflight; live execution is hard-disabled.
 - `tests/`: initial configuration and persistence tests.
 
