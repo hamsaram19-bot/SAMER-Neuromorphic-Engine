@@ -36,6 +36,9 @@ def replay_candles_shadow(
     """
     if config.history_size <= 0 or config.evidence_ttl_ms <= 0 or config.minimum_channels <= 0:
         raise ValueError("history_size, evidence_ttl_ms and minimum_channels must be positive")
+    if (not config.volume_surge_ratio.is_finite()
+            or config.volume_surge_ratio <= 1):
+        raise ValueError("volume_surge_ratio must be finite and greater than one")
     symbol: str | None = None
     previous_time: int | None = None
     previous_close: Decimal | None = None
