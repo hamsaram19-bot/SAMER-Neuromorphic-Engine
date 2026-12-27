@@ -1,0 +1,43 @@
+name: collect-historical-dataset
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/collect-historical-data.yml
+  workflow_dispatch:
+    inputs:
+      months:
+        description: Number of calendar months to collect
+        required: true
+        default: "6"
+        type: choice
+        options: ["3", "6", "12"]
+      interval:
+        description: Candle interval
+        required: true
+        default: 15m
+        type: choice
+        options: [15m]
+permissions:
+  contents: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MONTHS: ${{ inputs.months || '6' }}
+      INTERVAL: ${{ inputs.interval || '15m' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Collect and validate public market data
+        run: python scripts/collect_historical_dataset.py --months "$MONTHS" --interval "$INTERVAL" --output artifacts/historical
+      - name: Upload dataset archive and quality report
+        uses: actions/upload-artifact@v4
+        with:
+          name: toobit-historical-${{ env.INTERVAL }}-${{ env.MONTHS }}mo
+          path: artifacts/historical/
+          if-no-files-found: error
+          retention-days: 30
