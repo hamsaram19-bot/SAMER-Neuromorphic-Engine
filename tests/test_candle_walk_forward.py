@@ -16,7 +16,7 @@ def candles():
         asset="BTC", symbol="BTCUSDT", interval="15m",
         open_time_ms=(i + 1) * 900000,
         open=price, high=price + Decimal("0.2"), low=price - Decimal("0.2"),
-        close=price, volume=Decimal("30") if i % 3 == 0 else Decimal("10"),
+        close=price, volume=Decimal("30") if i % 3 == 1 else Decimal("10"),
     ) for i, price in enumerate(prices))
 
 
