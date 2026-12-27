@@ -186,5 +186,9 @@ async def stream_order_book_reconnecting(
 
         return consume()
 
-    async for snapshot in reconnecting_stream(factory, policy):
-        yield snapshot
+    stream = reconnecting_stream(factory, policy)
+    try:
+        async for snapshot in stream:
+            yield snapshot
+    finally:
+        await stream.aclose()
