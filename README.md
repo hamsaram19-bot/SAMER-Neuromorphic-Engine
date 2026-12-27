@@ -2,7 +2,7 @@
 
 A compact, safety-first trading system for **Toobit USDT-M Futures**, designed from a clean slate.
 
-> **Current status: Phase 4 shadow evaluation foundation implemented; six-month Binance research data is accepted and OHLCV walk-forward evaluation is complete. Results show negative average net return under the illustrative 5 bps round-trip cost scenario; calibration and independent validation remain open.** The repository includes validated runtime/state foundations, Toobit read-only REST/WebSocket connectivity, feed health/reconnect controls, snapshot order-book storage, deterministic market features, specialist evidence fusion, prefix-safe replay, and chronological walk-forward reporting. No real-market profitability claim is made. Live order submission is not implemented or enabled.
+> **Current status: Phase 4 shadow evaluation foundation implemented; six-month Binance research data is accepted; the first OHLCV walk-forward showed negative net expectancy under the illustrative 5 bps cost scenario. A multi-horizon momentum + volume-confirmation signal correction and locked 70/30 calibration workflow are now under validation. Live execution remains disabled.** The repository includes validated runtime/state foundations, Toobit read-only REST/WebSocket connectivity, feed health/reconnect controls, snapshot order-book storage, deterministic market features, specialist evidence fusion, prefix-safe replay, and chronological walk-forward reporting. No real-market profitability claim is made. Live order submission is not implemented or enabled.
 
 ## Mission
 
@@ -83,6 +83,8 @@ Historical-data foundation: public Toobit USDT-M kline retrieval is metadata-gat
 - Toobit six-month 15m archive: partial, not accepted for six-month evaluation.
 - Binance USDⓈ-M 15m archive: complete for BTC, ETH, SOL, TRX, and XAU; 17,569 candles per symbol, 100% coverage, no gaps. This is a separate research dataset, not Toobit data.
 - Archive checksums and normalized JSONL SHA-256 manifests were independently verified.
-- An OHLCV-only candle replay and walk-forward runner now evaluates each asset separately with explicit 0/5/10/20 bps round-trip cost sensitivity scenarios. It does not fabricate order-book data or execute trades.
+- The first OHLCV walk-forward baseline is complete and showed negative average net expectancy under an illustrative 5 bps round-trip cost assumption.
+- The signal is being corrected to use multi-horizon momentum with volume confirmation; volatility is a risk modifier, not a directional bearish vote.
+- Shared parameters are selected on the first 70% of the series across all five assets; the final 30% is locked for holdout comparison. Calibration is research-only and does not change live settings.
 
-See [Binance historical data](docs/BINANCE_HISTORICAL_DATA.md), [Walk-Forward methodology](docs/BINANCE_WALK_FORWARD.md), [completed data collection](https://github.com/hamsaram19-bot/SAMER-Neuromorphic-Engine/actions/runs/52170824006), and the `scripts/evaluate_binance_walk_forward.py` runner.
+See [Binance historical data](docs/BINANCE_HISTORICAL_DATA.md), [baseline Walk-Forward results](docs/BINANCE_WALK_FORWARD.md), [signal calibration protocol](docs/BINANCE_SIGNAL_CALIBRATION.md), and the `scripts/calibrate_binance_signal.py` runner.
