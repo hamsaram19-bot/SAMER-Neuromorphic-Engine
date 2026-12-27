@@ -132,20 +132,40 @@ def update_toobit_incremental_archive(
         appended_count = len(added.candles)
         bootstrap_status = manifest.get("bootstrap_status", "existing_archive")
     else:
-        start = max(0, last_closed - (bootstrap_candles - 1) * step)
-        rows = client.klines(asset, interval, start_time=start,
-                             end_time=last_closed, limit=page_limit)
-        if not isinstance(rows, list) or not rows:
-            raise ValueError("bootstrap returned no closed candles")
-        filtered = [row for row in rows if isinstance(row, (list, tuple)) and row
-                    and start <= int(row[0]) <= last_closed]
-        initial = validate_klines(filtered, asset=asset, symbol=symbol, interval=interval)
+        requested_start = max(0, last_closed - (bootstrap_candles - 1) * step)
+        cursor = requested_start
+        bootstrap_rows = []
+        first_page = True
+        while cursor <= last_closed:
+            rows = client.klines(asset, interval, start_time=cursor,
+                                 end_time=last_closed, limit=page_limit)
+            if not isinstance(rows, list) or not rows:
+                raise ValueError("bootstrap pagination returned no candles before the latest closed candle")
+            filtered = [row for row in rows if isinstance(row, (list, tuple)) and row
+                        and cursor <= int(row[0]) <= last_closed]
+            if not filtered:
+                raise ValueError("bootstrap pagination made no forward progress")
+            page = validate_klines(filtered, asset=asset, symbol=symbol, interval=interval)
+            if page.gaps:
+                raise ValueError("bootstrap page contains an internal candle gap")
+            if first_page:
+                # Exchange retention may begin after the requested two-month start.
+                first_page = False
+            elif page.first_open_time_ms != cursor:
+                raise ValueError("bootstrap pagination is not contiguous across pages")
+            bootstrap_rows.extend(filtered)
+            page_last = page.last_open_time_ms
+            if page_last == last_closed:
+                break
+            if page_last < cursor or len(filtered) < page_limit:
+                raise ValueError("bootstrap pagination stopped before the latest closed candle")
+            cursor = page_last + step
+        initial = validate_klines(bootstrap_rows, asset=asset, symbol=symbol, interval=interval)
         if initial.gaps or initial.last_open_time_ms != last_closed:
             raise ValueError("bootstrap must end at the latest closed candle with no internal gaps")
         all_candles = initial.candles
-        requested_start = start
         appended_count = len(all_candles)
-        bootstrap_status = "complete_requested_window" if initial.first_open_time_ms == start else "exchange_retention_limited_contiguous_window"
+        bootstrap_status = "complete_requested_window" if initial.first_open_time_ms == requested_start else "exchange_retention_limited_contiguous_window"
 
     # Existing rows were validated on load; validate the combined generation too.
     combined_rows = [[c.open_time_ms, str(c.open), str(c.high), str(c.low),
