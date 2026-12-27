@@ -2,7 +2,7 @@
 
 A compact, safety-first trading system for **Toobit USDT-M Futures**, designed from a clean slate.
 
-> **Current status: Phase 4 shadow evaluation foundation implemented; six-month Binance research data is accepted and OHLCV walk-forward evaluation is being run. Calibration and independent validation remain open.** The repository includes validated runtime/state foundations, Toobit read-only REST/WebSocket connectivity, feed health/reconnect controls, snapshot order-book storage, deterministic market features, specialist evidence fusion, prefix-safe replay, and chronological walk-forward reporting. No real-market profitability claim is made. Live order submission is not implemented or enabled.
+> **Current status: Phase 4 shadow evaluation foundation implemented; six-month Binance research data is accepted and OHLCV walk-forward evaluation is complete. Results show negative average net return under the illustrative 5 bps round-trip cost scenario; calibration and independent validation remain open.** The repository includes validated runtime/state foundations, Toobit read-only REST/WebSocket connectivity, feed health/reconnect controls, snapshot order-book storage, deterministic market features, specialist evidence fusion, prefix-safe replay, and chronological walk-forward reporting. No real-market profitability claim is made. Live order submission is not implemented or enabled.
 
 ## Mission
 
