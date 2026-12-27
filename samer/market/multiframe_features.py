@@ -136,7 +136,10 @@ def extract_multiframe_features(
         sum((weight for value, weight in components if value == 0 or value * trend_score > 0), Decimal("0"))
         / total_weight if total_weight else Decimal("0")
     )
-    trend_confidence = min(Decimal("1"), abs(trend_score) * directional_agreement * timeframe_coverage)
+    trend_confidence = (
+        min(Decimal("1"), abs(trend_score) * directional_agreement)
+        if len(components) == 3 else Decimal("0")
+    )
 
     flow_rows = history[-config.flow_lookback:]
     total_turnover = sum((_quote_turnover(item) for item in flow_rows), Decimal("0"))
