@@ -80,7 +80,12 @@ Historical-data foundation: public Toobit USDT-M kline retrieval is metadata-gat
 
 ## Historical research data status
 
-Toobit six-month 15m candles remain partial. A separate Binance USDⓈ-M research archive workflow now uses checksum-verified daily files from the official Binance Vision host; it is not Toobit data. The Binance archive run is in progress, and no six-month dataset is accepted until per-asset coverage, gaps, and SHA-256 checks are verified. See [Binance historical data](docs/BINANCE_HISTORICAL_DATA.md).
+- Toobit six-month 15m archive: partial, not accepted for six-month evaluation.
+- Binance USDⓈ-M 15m archive: complete for BTC, ETH, SOL, TRX, and XAU; 17,569 candles per symbol, 100% coverage, no gaps. This is a separate research dataset, not Toobit data.
+- Archive checksums and normalized JSONL SHA-256 manifests were independently verified.
+- An OHLCV-only candle replay and walk-forward runner now evaluates each asset separately with explicit 0/5/10/20 bps round-trip cost sensitivity scenarios. It does not fabricate order-book data or execute trades.
+
+See [Binance historical data](docs/BINANCE_HISTORICAL_DATA.md), [Walk-Forward methodology](docs/BINANCE_WALK_FORWARD.md), [completed data collection](https://github.com/hamsaram19-bot/SAMER-Neuromorphic-Engine/actions/runs/52170824006), and the `scripts/evaluate_binance_walk_forward.py` runner.
 
 
 ## Historical research data status
