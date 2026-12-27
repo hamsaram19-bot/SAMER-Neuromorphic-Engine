@@ -1,4 +1,4 @@
-# Re-run collection after enforcing backward pagination and coverage completeness.
+# Re-run collection after handling short intermediate API pages.
 name: collect-historical-dataset
 on:
   push:
