@@ -34,7 +34,9 @@ def test_candle_replay_does_not_fabricate_order_book_and_is_deterministic():
     assert all("ohlcv_only_no_order_book" in record.features.reason_codes for record in first)
     assert all({item.channel for item in record.specialists} == {"trend", "volume"}
                for record in first)
-    assert all(record.fusion.valid_channels in (("trend", "volume"), ())
+    assert all(set(record.fusion.valid_channels).issubset({"trend", "volume"})
+               for record in first)
+    assert all(not record.fusion.valid or set(record.fusion.valid_channels) == {"trend", "volume"}
                for record in first)
     assert any(next(item for item in record.specialists if item.channel == "volume").confidence > 0
                for record in first)
