@@ -18,7 +18,10 @@ def make_report():
 
 def test_archive_writes_data_manifest_and_checksum(tmp_path):
     report = make_report()
-    manifest = archive_report(report, tmp_path / "btc_1m", source="toobit_public_klines", retrieved_at_ms=1234)
+    manifest = archive_report(
+        report, tmp_path / "btc_1m", source="toobit_public_klines",
+        retrieved_at_ms=1234, requested_start_time_ms=0, requested_end_time_ms=60_000,
+    )
     data_path = tmp_path / "btc_1m.jsonl"
     manifest_path = tmp_path / "btc_1m.manifest.json"
     assert data_path.exists() and manifest_path.exists()
