@@ -84,7 +84,7 @@ Historical-data foundation: public Toobit USDT-M kline retrieval is metadata-gat
 - Binance USDⓈ-M 15m archive: complete for BTC, ETH, SOL, TRX, and XAU; 17,569 candles per symbol, 100% coverage, no gaps. This is a separate research dataset, not Toobit data.
 - Archive checksums and normalized JSONL SHA-256 manifests were independently verified.
 - The first OHLCV walk-forward baseline is complete and showed negative average net expectancy under an illustrative 5 bps round-trip cost assumption.
-- The signal is being corrected to use multi-horizon momentum with volume confirmation; volatility is a risk modifier, not a directional bearish vote.
-- Shared parameters are selected on the first 70% of the series across all five assets; the final 30% is locked for holdout comparison. Calibration is research-only and does not change live settings.
+- The OHLCV shadow signal uses multi-horizon momentum with volume confirmation; volatility is a risk modifier, not a directional bearish vote.
+- The 36-configuration shared search retained the baseline and failed its acceptance gate; the final 30% holdout was negative on all five assets at 5/10/20 bps assumptions. No model or live settings were promoted.
 
 See [Binance historical data](docs/BINANCE_HISTORICAL_DATA.md), [baseline Walk-Forward results](docs/BINANCE_WALK_FORWARD.md), [signal calibration protocol](docs/BINANCE_SIGNAL_CALIBRATION.md), and the `scripts/calibrate_binance_signal.py` runner.
