@@ -92,8 +92,8 @@ async def stream_market_checked(
     checker = health or MarketDataHealth()
     awaiting_initial_depth_snapshot = topic == "depth"
     async for message in stream_market(symbols, topic):
-        if awaiting_initial_depth_snapshot:
-            if message.get("f") is not True:
+        if topic == "depth":
+            if awaiting_initial_depth_snapshot and message.get("f") is not True:
                 raise MarketFeedUnhealthy(FeedHealth(False, True, None, "missing_initial_depth_snapshot"))
             awaiting_initial_depth_snapshot = False
             parse_depth_snapshot(message)
