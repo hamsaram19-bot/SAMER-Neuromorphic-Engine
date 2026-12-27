@@ -110,6 +110,8 @@ def fetch_daily_klines(asset: str, day: date) -> dict[str, object]:
 
 
 def collect_daily_archives(asset: str, start_day: date, end_day: date, *, workers: int = 4) -> dict[str, object]:
+    if asset not in SYMBOLS:
+        raise ValueError("asset is not in the approved research universe")
     if start_day > end_day:
         raise ValueError("start_day must not exceed end_day")
     if not 1 <= workers <= 8:
