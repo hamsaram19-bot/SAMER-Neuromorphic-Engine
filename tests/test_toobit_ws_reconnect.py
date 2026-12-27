@@ -111,3 +111,74 @@ def test_subsequent_depth_frames_are_replacement_snapshots():
     second["data"][0]["b"] = [["100", "1"]]
     parsed = parse_depth_snapshot(second)
     assert parsed.bids == ((Decimal("100"), Decimal("1")),)
+
+
+from samer.exchange.order_book import OrderBookSnapshot
+from samer.exchange.order_book_store import OrderBookStore
+
+
+def make_book(timestamp, symbol="BTC-SWAP-USDT", bid="100"):
+    return OrderBookSnapshot(
+        symbol=symbol, timestamp_ms=timestamp, version=None,
+        bids=((Decimal(bid), Decimal("1")),),
+        asks=((Decimal("101"), Decimal("1")),),
+    )
+
+
+def test_order_book_store_replaces_only_newer_snapshots():
+    store = OrderBookStore(max_age_ms=5_000)
+    store.replace(make_book(10_000))
+    store.replace(make_book(10_001, bid="100.5"))
+    assert store.get("BTC-SWAP-USDT", 10_002).bids[0][0] == Decimal("100.5")
+    with pytest.raises(ValueError, match="Duplicate or out-of-order"):
+        store.replace(make_book(10_001))
+    with pytest.raises(ValueError, match="Duplicate or out-of-order"):
+        store.replace(make_book(10_000))
+
+
+def test_order_book_store_evicts_stale_and_future_books():
+    store = OrderBookStore(max_age_ms=1_000)
+    store.replace(make_book(10_000))
+    assert store.get("BTC-SWAP-USDT", 11_001) is None
+    assert store.symbols() == ()
+    store.replace(make_book(20_000))
+    assert store.get("BTC-SWAP-USDT", 18_999) is None
+    assert store.symbols() == ()
+
+
+def test_order_book_store_clears_one_or_all_symbols():
+    store = OrderBookStore()
+    store.replace(make_book(10_000))
+    store.replace(make_book(10_000, symbol="ETH-SWAP-USDT"))
+    store.clear(["BTC-SWAP-USDT"])
+    assert store.symbols() == ("ETH-SWAP-USDT",)
+    store.clear()
+    assert store.symbols() == ()
+
+
+def test_stream_order_book_reconnecting_invalidates_store_on_disconnect(monkeypatch):
+    async def scenario():
+        store = OrderBookStore()
+        store.replace(make_book(int(time.time() * 1000) - 100))
+        attempts = 0
+        async def fake_checked(**kwargs):
+            nonlocal attempts
+            attempts += 1
+            if attempts == 1:
+                yield sample_snapshot()
+                raise ConnectionError("simulated disconnect")
+            yield sample_snapshot()
+            await asyncio.sleep(10)
+        monkeypatch.setattr(ws_module, "stream_market_checked", fake_checked)
+        stream = ws_module.stream_order_book_reconnecting(
+            ["BTC-SWAP-USDT"], lambda m: m["data"][0]["t"], store,
+            ReconnectPolicy(max_retries=1, initial_delay_s=0, max_delay_s=0),
+        )
+        first = await anext(stream)
+        assert store.get(first.symbol, int(time.time() * 1000)) is first
+        second = await anext(stream)
+        assert second.symbol == first.symbol
+        assert attempts == 2
+        await stream.aclose()
+        assert store.symbols() == ()
+    asyncio.run(scenario())
