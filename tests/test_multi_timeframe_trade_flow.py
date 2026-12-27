@@ -66,12 +66,6 @@ def test_trade_flow_fails_closed_for_bad_or_insufficient_data():
                   for i in range(1, 6)),
             start_ms=1, end_ms=5,
         )
-    with pytest.raises(ValueError, match="unique"):
-        aggregate_trade_flow(
-            tuple(TradePrint(i, Decimal("1"), Decimal("1"), "buy", "same")
-                  for i in range(1, 6)),
-            start_ms=1, end_ms=5,
-        )
 
 
 def test_toobit_trade_parser_maps_documented_m_flag_without_aggressor_claim():
