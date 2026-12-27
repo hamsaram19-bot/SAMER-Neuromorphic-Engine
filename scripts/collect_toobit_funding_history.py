@@ -138,7 +138,7 @@ def collect_asset(client: ToobitReadOnlyClient, asset: str, start_ms: int,
         })
     if unmatched:
         raise ValueError(
-            f"{len(unmatched)} funding settlements have no exact 8h mark-price candle; "
+            f"{len(unmatched)} funding settlements have no exact 1h mark-price candle; "
             "no nearest-price substitution was made"
         )
 
@@ -168,7 +168,7 @@ def collect_asset(client: ToobitReadOnlyClient, asset: str, start_ms: int,
         },
         "periods": sorted({x["period"] for x in normalized}),
         "mark_price_interval": MARK_INTERVAL,
-        "mark_price_match": "exact timestamp match; 8h candle open",
+        "mark_price_match": "exact timestamp match; 1h candle open",
         "sha256": digest,
         "credentials_used": False,
         "orders_submitted": False,
