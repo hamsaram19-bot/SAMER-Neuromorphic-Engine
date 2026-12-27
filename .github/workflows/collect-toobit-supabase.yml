@@ -23,11 +23,11 @@ jobs:
           python-version: "3.11"
       - name: Validate required secret
         env:
-          SUPABASE_SERVICE_ROLE_KEY: \${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           test -n "$SUPABASE_SERVICE_ROLE_KEY"
       - name: Collect and persist Toobit 15m candles
         env:
           SUPABASE_URL: https://gdtukzkgscijhxqscfjf.supabase.co
-          SUPABASE_SERVICE_ROLE_KEY: \${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python scripts/collect_toobit_to_supabase.py
