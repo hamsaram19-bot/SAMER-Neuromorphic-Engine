@@ -18,7 +18,8 @@ def tape(prices=None):
             asset="BTC", symbol="BTCUSDT", interval="15m",
             open_time_ms=i * 900_000,
             open=op, high=max(op, close) + D("0.2"),
-            low=min(op, close) - D("0.2"), close=close, volume=D("10"),
+            low=min(op, close) - D("0.2"), close=close,
+            volume=D("20") if i % 3 == 2 else D("10"),
         ))
     return tuple(rows)
 
@@ -29,7 +30,7 @@ def cfg(**kwargs):
         max_leverage=D("3"), stop_loss_pct=D("0.5"),
         take_profit_pct=D("1"), fee_bps_per_side=D("0"),
         spread_bps_per_side=D("0"), slippage_bps_per_side=D("0"),
-        warmup_bars=3, test_window_bars=8,
+        warmup_bars=20, test_window_bars=8,
     )
     base.update(kwargs)
     return BacktestConfig(**base)
@@ -38,7 +39,7 @@ def cfg(**kwargs):
 def test_runs_causal_backtest_and_reports_costs_and_equity():
     report = run_historical_backtest(tape(), config=cfg())
     assert report.symbol == "BTCUSDT"
-    assert report.metrics.observations == 36
+    assert report.metrics.observations == 19
     assert report.metrics.trades > 0
     assert report.equity_curve
     assert report.metrics.net_pnl == sum((t.net_pnl for t in report.trades), D("0"))
@@ -48,24 +49,24 @@ def test_runs_causal_backtest_and_reports_costs_and_equity():
 
 def test_signal_at_close_enters_no_earlier_than_next_open():
     data = list(tape())
-    data[4] = replace(data[4], open=D("111"), high=D("111.1"), low=D("110.9"), close=D("111"))
+    data[21] = replace(data[21], open=D("130"), high=D("130.1"), low=D("129.9"), close=D("130"))
     report = run_historical_backtest(data, config=cfg())
     if report.trades:
-        assert report.trades[0].entry_time_ms >= data[4].open_time_ms
-        assert report.trades[0].entry_price == data[4].open
+        assert report.trades[0].entry_time_ms >= data[21].open_time_ms
+        assert report.trades[0].entry_price == data[21].open
 
 
 def test_same_bar_stop_and_target_uses_conservative_stop():
     data = list(tape())
     # Create an extreme range after a signal has had a chance to enter.
-    data[5] = replace(data[5], high=D("120"), low=D("90"))
+    data[22] = replace(data[22], high=D("150"), low=D("90"))
     report = run_historical_backtest(data, config=cfg())
     assert any(t.exit_reason == "stop_loss_same_bar_conservative" for t in report.trades)
 
 
 def test_funding_payment_is_charged_at_aligned_event_while_position_open():
     data = tape()
-    event = FundingEvent("BTCUSDT", 3 * 900_000, D("0.001"), D("103"))
+    event = FundingEvent("BTCUSDT", 22 * 900_000, D("0.001"), D("122"))
     report = run_historical_backtest(
         data, config=cfg(), funding_events=(event,),
     )
