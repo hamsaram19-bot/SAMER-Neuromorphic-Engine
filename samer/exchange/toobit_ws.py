@@ -197,12 +197,13 @@ async def stream_order_book_reconnecting(
 def parse_toobit_trade_message(message: dict, *, expected_symbols: set[str] | None = None):
     """Parse documented USDT-M public trade frames into validated trade prints.
 
-    The WS docs label m=true as buy and false as sell. A live read-only
-    cross-check against the USDT-M REST recent-trades field ibm (documented
-    isBuyerMaker) matched 272 identical (timestamp, price, quantity) trades
-    across five contracts with m == ibm and no opposite matches. Preserve m
-    as buyer_is_maker; taker side is its inverse. The docs also conflict on v,
-    so it is preserved as an opaque reference only.
+    The WS docs label m=true as buy and false as sell. Read-only REST
+    cross-checks against recent-trades ibm (isBuyerMaker) usually match m to
+    ibm, but the latest sample included one opposite exact-tuple match. This
+    mapping is provisional, not exchange-confirmed. Preserve the observed
+    boolean as a provisional buyer_is_maker field; derived taker side must not
+    be used as a decision signal. The docs also conflict on v, so it remains
+    an opaque reference only.
     """
     from decimal import Decimal, InvalidOperation
     from samer.neuromorphic.trade_flow import TradePrint
