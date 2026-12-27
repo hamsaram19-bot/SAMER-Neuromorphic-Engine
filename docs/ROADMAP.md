@@ -167,3 +167,6 @@ Acceptance:
 
 
 **Historical data foundation slice:** Added a public Toobit USDT-M kline reader that resolves symbols only from live eligible contract metadata, plus Decimal-based OHLCV validation for allowlisted assets. Duplicate/out-of-order and malformed candles are rejected; gaps are reported, not filled. This establishes ingestion capability only; no real dataset is claimed as collected, and unsupported/delisted instruments fail closed.
+
+
+**Historical archive slice:** Added bounded pagination for public Toobit klines, strict page progression, validated OHLCV aggregation, atomic JSONL archive writing, SHA-256 integrity, and provenance manifest with requested time range. No historical candles have been downloaded into the repository; collection requires an explicit time range and storage destination, and unsupported contract families fail closed.
