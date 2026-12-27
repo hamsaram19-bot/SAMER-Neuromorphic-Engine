@@ -51,7 +51,7 @@ def default_calibration_grid() -> tuple[CalibrationCandidate, ...]:
     candidates: list[CalibrationCandidate] = [
         CalibrationCandidate("baseline", baseline)
     ]
-    for high_vol in (Decimal("15"), Decimal("25")):
+    for high_vol in (Decimal("15"), Decimal("20"), Decimal("25")):
         for gate in (Decimal("0.15"), Decimal("0.25"), Decimal("0.35")):
             for confidence in (Decimal("0.35"), Decimal("0.50")):
                 for volume_ratio in (Decimal("1.05"), Decimal("1.20")):
