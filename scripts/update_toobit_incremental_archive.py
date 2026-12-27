@@ -21,7 +21,7 @@ def main() -> int:
     parser.add_argument("--archive-dir", type=Path, required=True,
                         help="must be a durable mounted directory, e.g. a Railway volume")
     parser.add_argument("--interval", choices=("1m", "5m", "15m", "30m", "1h"), default="15m")
-    parser.add_argument("--bootstrap-candles", type=int, default=900)
+    parser.add_argument("--bootstrap-candles", type=int, default=5760)
     parser.add_argument("--assets", default=",".join(ASSETS))
     args = parser.parse_args()
     assets = tuple(x.strip().upper() for x in args.assets.split(",") if x.strip())
