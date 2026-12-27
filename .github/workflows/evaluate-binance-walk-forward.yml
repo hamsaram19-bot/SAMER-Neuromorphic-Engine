@@ -11,6 +11,12 @@ on:
       - "tests/test_binance_dataset.py"
       - "tests/test_candle_walk_forward.py"
       - ".github/workflows/evaluate-binance-walk-forward.yml"
+  pull_request:
+    paths:
+      - "samer/neuromorphic/multi_timeframe.py"
+      - "samer/neuromorphic/candle_evidence.py"
+      - "samer/neuromorphic/candle_replay.py"
+      - ".github/workflows/evaluate-binance-walk-forward.yml"
   workflow_dispatch:
 
 permissions:
