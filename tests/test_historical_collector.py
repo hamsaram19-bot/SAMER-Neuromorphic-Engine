@@ -60,3 +60,14 @@ def test_pagination_rejects_repeated_page_when_end_time_is_ignored(tmp_path):
             end_time_ms=120_000, destination=tmp_path / "repeat",
             retrieved_at_ms=1, page_limit=2,
         )
+
+
+def test_short_page_does_not_stop_while_earlier_range_remains(tmp_path):
+    source = FakeSource([[row(120_000), row(180_000)], [row(0), row(60_000)]])
+    manifest = collect_and_archive(
+        source, asset="BTC", interval="1m", start_time_ms=0,
+        end_time_ms=180_000, destination=tmp_path / "short-page",
+        retrieved_at_ms=1, page_limit=3,
+    )
+    assert manifest["candle_count"] == 4
+    assert len(source.calls) == 2
