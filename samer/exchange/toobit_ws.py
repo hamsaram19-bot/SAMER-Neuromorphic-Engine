@@ -198,8 +198,9 @@ def parse_toobit_trade_message(message: dict, *, expected_symbols: set[str] | No
     """Parse documented USDT-M public trade frames into validated trade prints.
 
     Official docs define data[].m=true as buy and false as sell. They do not
-    explicitly state that m identifies the taker/aggressor; downstream code
-    must preserve this as exchange-reported trade side only.
+    explicitly state that m identifies the taker/aggressor. The docs also
+    conflict on data[].v (described as a transaction ID in prose but annotated
+    as volume in the sample), so it is preserved as an opaque reference only.
     """
     from decimal import Decimal, InvalidOperation
     from samer.neuromorphic.trade_flow import TradePrint
@@ -216,7 +217,6 @@ def parse_toobit_trade_message(message: dict, *, expected_symbols: set[str] | No
         raise ValueError("trade data must be an array")
 
     parsed = []
-    seen_ids: set[str] = set()
     previous_timestamp = -1
     for row in rows:
         if not isinstance(row, dict):
@@ -226,8 +226,8 @@ def parse_toobit_trade_message(message: dict, *, expected_symbols: set[str] | No
         raw_price = row.get("p")
         raw_quantity = row.get("q")
         maker_flag = row.get("m")
-        if not isinstance(trade_id, str) or not trade_id or trade_id in seen_ids:
-            raise ValueError("trade ID v must be a unique non-empty string per frame")
+        if not isinstance(trade_id, str) or not trade_id:
+            raise ValueError("trade reference v must be a non-empty string")
         if isinstance(timestamp, bool) or not isinstance(timestamp, (int, str)):
             raise ValueError("trade timestamp t must be integer milliseconds")
         try:
@@ -247,8 +247,7 @@ def parse_toobit_trade_message(message: dict, *, expected_symbols: set[str] | No
             price=price,
             quantity=quantity,
             trade_side="buy" if maker_flag else "sell",
-            trade_id=trade_id,
+            exchange_reference=trade_id,
         ))
-        seen_ids.add(trade_id)
         previous_timestamp = timestamp_ms
     return tuple(parsed)
