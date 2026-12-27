@@ -126,3 +126,12 @@ Archive manifest:
 - The exchange reference `v` remains opaque and is not used for deduplication.
 
 Artifact: GitHub Actions run `52176276869`, `toobit-public-trade-dataset`, 30-day retention. This is a small seed sample only. It is not sufficient for model training or a Toobit-specific walk-forward evaluation. The manual workflow supports a bounded five-minute collection; repeated captures must be accumulated with explicit provenance and gap checks before research use.
+
+
+## Historical funding and mark-price collection
+
+The public USDT-M market-data documentation exposes `GET /api/v1/futures/historyFundingRate`, paginated by descending record `id` with a maximum page size of 1000. The response includes `symbol`, `settleTime`, `settleRate`, `period`, and `fundingType`. A regular funding settlement and a special-dividend record may share the same settlement timestamp; both IDs are preserved and both cashflows are applied by the backtest engine.
+
+Funding history does not itself include the mark price used to calculate the notional cashflow. The collector therefore joins each settlement only to an exact-timestamp public mark-price kline from `GET /quote/v1/markPrice/klines`, using the 1h candle open at the settlement timestamp. It paginates backward because the endpoint may return only the newest page. No nearest timestamp, traded close, or Binance mark price is substituted. Any unmatched settlement causes that asset's archive to fail closed.
+
+The collector writes normalized JSONL and a SHA-256 manifest per contract. The 60-day automated collection window is intentionally aligned to the current contiguous Toobit OHLCV history, not represented as a six-month funding archive. All endpoints are public; no API key or secret is used. Historical mark-price coverage is not assumed complete beyond the observed verified range.
