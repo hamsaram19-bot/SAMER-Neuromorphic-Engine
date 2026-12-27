@@ -121,6 +121,60 @@ class ToobitReadOnlyClient:
             raise ToobitAPIError("Toobit kline response must be a JSON array")
         return result
 
+    def _historical_price_klines(
+        self, path: str, *, symbol: str, interval: str,
+        from_time: int, to_time: int, limit: int,
+    ) -> list[dict]:
+        allowed_intervals = {"1m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d", "3d", "1w", "1M"}
+        if not isinstance(symbol, str) or not symbol:
+            raise ValueError("verified symbol is required")
+        if interval not in allowed_intervals:
+            raise ValueError("unsupported Toobit historical price interval")
+        if (not isinstance(from_time, int) or not isinstance(to_time, int)
+                or from_time < 0 or to_time < from_time):
+            raise ValueError("invalid historical price time range")
+        if not isinstance(limit, int) or not 1 <= limit <= 2000:
+            raise ValueError("historical price kline limit must be between 1 and 2000")
+        result = self._get(path, [
+            ("symbol", symbol), ("interval", interval),
+            ("from", str(from_time)), ("to", str(to_time)),
+            ("limit", str(limit)),
+        ])
+        if not isinstance(result, dict) or result.get("code") != 200:
+            raise ToobitAPIError("Toobit historical price response has an invalid status envelope")
+        rows = result.get("data")
+        if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+            raise ToobitAPIError("Toobit historical price response data must be an object array")
+        return rows
+
+    def mark_price_klines(self, asset: str, interval: str, *,
+                          from_time: int, to_time: int, limit: int = 2000):
+        """Fetch mark-price candles; these are not traded OHLCV candles."""
+        if asset not in ALLOWED_ASSETS:
+            raise ValueError("asset is not in the configured allowlist")
+        contract = self.eligible_contracts().get(asset)
+        symbol = contract.get("symbol") if contract else None
+        if not symbol:
+            raise ToobitAPIError(f"No active linear USDT-M contract verified for {asset}")
+        return self._historical_price_klines(
+            "/quote/v1/markPrice/klines", symbol=symbol, interval=interval,
+            from_time=from_time, to_time=to_time, limit=limit,
+        )
+
+    def index_price_klines(self, asset: str, interval: str, *,
+                           from_time: int, to_time: int, limit: int = 2000):
+        """Fetch index-price candles using the index symbol in live contract metadata."""
+        if asset not in ALLOWED_ASSETS:
+            raise ValueError("asset is not in the configured allowlist")
+        contract = self.eligible_contracts().get(asset)
+        symbol = contract.get("index") if contract else None
+        if not symbol:
+            raise ToobitAPIError(f"No verified index symbol found for {asset}")
+        return self._historical_price_klines(
+            "/quote/v1/index/klines", symbol=symbol, interval=interval,
+            from_time=from_time, to_time=to_time, limit=limit,
+        )
+
     def balances(self):
         return self._get("/api/v1/futures/balance", signed=True)
 
