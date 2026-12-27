@@ -158,3 +158,6 @@ Acceptance:
 
 
 **Additional implementation slice:** three independent shadow specialists (trend, liquidity/depth, volatility), expiry-aware weighted evidence fusion with disagreement penalty, and a phase gate restricted to `OBSERVE` / `CANDIDATE`. Invalid, future-dated, expired, duplicate, or zero-confidence evidence cannot promote a candidate. The gate has no transition to risk authorization or execution.
+
+
+**Replay implementation slice:** `replay_shadow` replays one symbol in strictly increasing event-time order. Each record is computed from its current snapshot and prior observations only; prefix replay must exactly match the same prefix of a longer replay. Mixed-symbol and non-monotonic streams are rejected. The replay is pure, read-only, and restricted to OBSERVE/CANDIDATE outputs.
