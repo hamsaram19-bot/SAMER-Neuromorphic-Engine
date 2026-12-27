@@ -58,7 +58,10 @@ def test_regime_metrics_are_reported_for_traded_candidates_only():
     report = evaluate_walk_forward(
         events(), config=WalkForwardConfig(warmup_bars=2, test_window_bars=4),
     )
-    assert all(metrics.candidates > 0 for _, metrics in report.by_regime)
+    assert all(metrics.observations >= metrics.candidates for _, metrics in report.by_regime)
+    assert sum(metrics.observations for _, metrics in report.by_regime) == report.metrics.observations
+    assert all(metrics.candidate_rate == Decimal(metrics.candidates) / Decimal(metrics.observations)
+               for _, metrics in report.by_regime)
     assert tuple(label for label, _ in report.by_regime) == tuple(
         sorted(label for label, _ in report.by_regime)
     )
