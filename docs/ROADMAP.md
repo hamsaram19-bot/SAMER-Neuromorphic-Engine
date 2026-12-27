@@ -170,3 +170,6 @@ Acceptance:
 
 
 **Historical archive slice:** Added bounded pagination for public Toobit klines, strict page progression, validated OHLCV aggregation, atomic JSONL archive writing, SHA-256 integrity, and provenance manifest with requested time range. No historical candles have been downloaded into the repository; collection requires an explicit time range and storage destination, and unsupported contract families fail closed.
+
+
+**Observed historical collection (2026-12-27):** Toobit live metadata verified linear USDT-M contracts for BTC, ETH, SOL, TRX, and XAU. The six-month 15m request expected 17,569 candles per asset, but the public kline endpoint returned 3,499 consecutive candles per asset (2026-11-21 10:00 UTC through 2026-12-27 20:30 UTC), about 19.92% coverage. A direct probe of the requested oldest window (2026-06-27 onward) returned zero candles for all five symbols. These artifacts are partial only and are not accepted as a six-month walk-forward dataset. Full six-month coverage remains blocked pending a supported historical source or a separately approved supplemental data source.
