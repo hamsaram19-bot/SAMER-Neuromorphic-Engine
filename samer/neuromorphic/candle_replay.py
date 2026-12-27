@@ -79,7 +79,7 @@ def replay_candles_shadow(
             features, regime, ttl_ms=config.evidence_ttl_ms,
         )
         fusion = fuse_evidence(
-            specialists, now_ms=candle.open_time_ms,
+            specialists, now_ms=candle.open_time_ms + 900_000,
             minimum_channels=max(2, config.minimum_channels),
         )
         gate = evaluate_shadow_gate(
