@@ -85,7 +85,7 @@ def test_risk_and_leverage_caps_are_enforced():
 def test_rejects_gaps_mixed_symbols_bad_costs_and_bad_funding():
     data = tape()
     with pytest.raises(ValueError, match="contiguous"):
-        run_historical_backtest((data[0], replace(data[1], open_time_ms=1_800_001), *data[2:]), config=cfg())
+        run_historical_backtest((data[0], replace(data[1], open_time_ms=1_800_000), *data[2:]), config=cfg())
     with pytest.raises(ValueError, match="exactly one asset"):
         run_historical_backtest((data[0], replace(data[1], symbol="ETHUSDT"), *data[2:]), config=cfg())
     with pytest.raises(ValueError, match="execution costs"):
