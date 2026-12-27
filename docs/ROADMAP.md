@@ -148,3 +148,10 @@ Acceptance:
 - first live order, if separately authorized, is monitored and reconciled end-to-end.
 
 **Important:** Approval of Phase 1 is not approval for live trading, deployment, credentials handling, or subsequent phases.
+
+
+## Phase 4 — Market features and neuromorphic inference (shadow only)
+
+**Current implementation slice:** deterministic order-book feature extraction (mid-price, spread, visible depth imbalance, prior-observation return and bounded mean absolute return), deterministic heuristic regime labels, and bounded exponential-decay evidence traces. These components do not generate orders, access private exchange endpoints, or alter risk limits.
+
+**Still required before Phase 4 acceptance:** specialist evidence channels and fusion, explicit validity/expiry handling across features, confidence calibration, phase-gate enforcement, and deterministic replay/walk-forward tests. No claim of Phase 4 completion is made yet.
