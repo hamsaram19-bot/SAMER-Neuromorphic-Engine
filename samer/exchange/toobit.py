@@ -196,3 +196,31 @@ class ToobitReadOnlyClient:
     def account_snapshot(self) -> dict:
         return {"balances": self.balances(), "positions": self.positions(),
                 "open_orders": self.open_orders()}
+
+
+    def recent_trades(self, asset: str, *, limit: int = 60) -> list[dict]:
+        """Fetch public recent USDT-M trades for a verified allowlisted contract.
+
+        Toobit documents `ibm` as isBuyerMaker. This field is kept separate
+        from the WebSocket `m` field so their observed relationship can be
+        checked rather than assumed.
+        """
+        if asset not in ALLOWED_ASSETS:
+            raise ValueError("asset is not in the configured allowlist")
+        if not isinstance(limit, int) or not 1 <= limit <= 60:
+            raise ValueError("recent trade limit must be between 1 and 60")
+        contract = self.eligible_contracts().get(asset)
+        symbol = contract.get("symbol") if contract else None
+        if not symbol:
+            raise ToobitAPIError(f"No active linear USDT-M contract verified for {asset}")
+        result = self._get("/quote/v1/trades", [
+            ("symbol", symbol), ("limit", str(limit)),
+        ])
+        if not isinstance(result, list) or any(not isinstance(row, dict) for row in result):
+            raise ToobitAPIError("Toobit recent trades response must be an object array")
+        for row in result:
+            if not {"p", "q", "t", "ibm"}.issubset(row):
+                raise ToobitAPIError("Toobit recent trade row is missing documented fields")
+            if type(row["ibm"]) is not bool:
+                raise ToobitAPIError("Toobit recent trade ibm must be a boolean")
+        return result
