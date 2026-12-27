@@ -42,3 +42,8 @@ The REST `GET /quote/v1/depth` response contains timestamp and levels but no sha
 `compute_order_book_metrics` calculates best-bid/ask mid-price, absolute spread, spread in basis points, summed visible bid/ask quantities, and quantity imbalance over a configurable number of levels. Optional buy/sell sweep estimates walk the visible asks/bids for a requested quantity and report VWAP and estimated slippage only when the requested amount is fully covered by the snapshot. Insufficient visible depth is explicitly flagged; partial fills are never presented as complete estimates.
 
 **Unit boundary:** quantities and target quantities retain the raw quantity unit supplied by the depth payload. This module does not infer underlying units, contract multipliers, quote notional, fees, funding, or executable order sizes. Those require verified contract metadata and exchange semantics. Metrics are diagnostics only: they do not generate signals, authorize trades, or submit orders.
+
+
+## Freshness-gated market observer
+
+`MarketObserver` is the read-only bridge between `OrderBookStore` and the microstructure calculator. It returns diagnostics only when the requested symbol has a currently fresh snapshot; missing or expired data returns `None` rather than a zero-valued or stale metric. Configuration validates depth-level and spread thresholds. The observer does not mutate the book, infer contract units, emit trading signals, or call private exchange endpoints.
