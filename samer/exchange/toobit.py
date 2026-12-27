@@ -90,6 +90,37 @@ class ToobitReadOnlyClient:
                 eligible[asset] = contract
         return eligible
 
+    def klines(self, asset: str, interval: str, *, start_time: int | None = None,
+               end_time: int | None = None, limit: int = 1000):
+        """Fetch public USDT-M candles for a live-metadata-verified allowlisted asset."""
+        allowed_intervals = {"1m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "12h", "1d", "1w", "1M"}
+        if asset not in ALLOWED_ASSETS:
+            raise ValueError("asset is not in the configured allowlist")
+        if interval not in allowed_intervals:
+            raise ValueError("unsupported Toobit kline interval")
+        if not isinstance(limit, int) or not 1 <= limit <= 1000:
+            raise ValueError("kline limit must be between 1 and 1000")
+        if start_time is not None and start_time < 0:
+            raise ValueError("start_time must be non-negative")
+        if end_time is not None and end_time < 0:
+            raise ValueError("end_time must be non-negative")
+        if start_time is not None and end_time is not None and start_time > end_time:
+            raise ValueError("start_time must not exceed end_time")
+
+        contract = self.eligible_contracts().get(asset)
+        symbol = contract.get("symbol") if contract else None
+        if not symbol:
+            raise ToobitAPIError(f"No active linear USDT-M contract verified for {asset}")
+        params = [("symbol", symbol), ("interval", interval), ("limit", str(limit))]
+        if start_time is not None:
+            params.append(("startTime", str(start_time)))
+        if end_time is not None:
+            params.append(("endTime", str(end_time)))
+        result = self._get("/quote/v1/klines", params)
+        if not isinstance(result, list):
+            raise ToobitAPIError("Toobit kline response must be a JSON array")
+        return result
+
     def balances(self):
         return self._get("/api/v1/futures/balance", signed=True)
 
