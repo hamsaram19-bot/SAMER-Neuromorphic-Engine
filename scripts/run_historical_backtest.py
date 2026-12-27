@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from samer.backtest.engine import BacktestConfig, FundingEvent, run_historical_backtest
 from samer.market.binance_dataset import load_binance_15m_dataset
+from samer.market.toobit_dataset import load_toobit_15m_dataset
 
 ASSETS = ("BTC", "ETH", "SOL", "TRX", "XAU")
 
@@ -39,7 +40,7 @@ def load_funding_jsonl(path: Path, expected_symbol: str) -> tuple[FundingEvent, 
         raise ValueError("funding JSONL and its .manifest.json are both required") from None
     if hashlib.sha256(raw).hexdigest() != manifest.get("sha256"):
         raise ValueError("funding dataset SHA-256 mismatch")
-    if manifest.get("source") not in {"toobit_funding_history", "binance_funding_history"}:
+    if manifest.get("source") not in {"toobit_public_historyFundingRate_plus_markPrice_klines", "toobit_funding_history", "binance_funding_history"}:
         raise ValueError("funding source must be explicitly identified as exchange history")
     if manifest.get("symbol") != expected_symbol:
         raise ValueError("funding manifest symbol does not match candle symbol")
@@ -54,12 +55,17 @@ def load_funding_jsonl(path: Path, expected_symbol: str) -> tuple[FundingEvent, 
             rate=Decimal(str(row["rate"])),
             mark_price=Decimal(str(row["mark_price"])),
         ))
+    if manifest.get("record_count") != len(events):
+        raise ValueError("funding manifest record count mismatch")
     return tuple(events)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--venue", choices=("binance", "toobit"), default="binance")
     parser.add_argument("--data-dir", type=Path, default=Path("artifacts/binance_vision_historical"))
+    parser.add_argument("--allow-partial-toobit", action="store_true", help="explicitly permit a contiguous partial Toobit range")
+    parser.add_argument("--funding-dir", type=Path, default=None, help="directory with per-asset JSONL and SHA-256 funding manifests")
     parser.add_argument("--output", type=Path, default=Path("artifacts/historical_backtest"))
     parser.add_argument("--assets", default=",".join(ASSETS))
     parser.add_argument("--initial-equity", type=Decimal, default=Decimal("10000"))
@@ -81,15 +87,31 @@ def main() -> int:
     results = {
         "engine": "SAMER_HISTORICAL_BACKTEST_VALIDATION_V1",
         "source": "BINANCE_VISION_OFFICIAL_PUBLIC_DATA",
-        "venue": "BINANCE",
-        "market": "USD-M Futures",
+        "venue": args.venue.upper(),
+        "market": "USDT-M Futures" if args.venue == "toobit" else "USD-M Futures",
         "signal": "existing causal candle replay; shadow candidate score direction",
         "execution": "next 15m candle open; configured spread/slippage/fees; stop-first same-bar ambiguity",
         "live_trading_enabled": False,
         "assets": {},
     }
     for asset in assets:
-        candles = load_binance_15m_dataset(args.data_dir, asset)
+        if args.venue == "binance":
+            candles = load_binance_15m_dataset(args.data_dir, asset)
+            source_classification = "binance_vision_official_public_ohlcv_research"
+        else:
+            candles = load_toobit_15m_dataset(
+                args.data_dir, asset, require_complete=not args.allow_partial_toobit,
+            )
+            source_classification = (
+                "toobit_public_usdtm_ohlcv_partial_range"
+                if args.allow_partial_toobit else "toobit_public_usdtm_ohlcv_complete"
+            )
+        funding_events = ()
+        funding_status = "not_supplied_funding_not_modeled"
+        if args.funding_dir is not None:
+            funding_path = args.funding_dir / f"{asset.lower()}_funding.jsonl"
+            funding_events = load_funding_jsonl(funding_path, candles[0].symbol)
+            funding_status = "included_hash_verified_exchange_funding_and_mark_price"
         config = BacktestConfig(
             initial_equity=args.initial_equity,
             risk_per_trade_pct=args.risk_per_trade_pct,
@@ -103,10 +125,13 @@ def main() -> int:
             test_window_bars=args.test_window_bars,
         )
         report = run_historical_backtest(
-            candles, config=config,
-            source_classification="binance_vision_official_public_ohlcv_research",
+            candles, config=config, funding_events=funding_events,
+            source_classification=source_classification,
         )
-        results["assets"][asset] = encode(report)
+        results["assets"][asset] = {
+            "funding_data_status": funding_status,
+            "report": encode(report),
+        }
 
     output = args.output / "historical-backtest-validation.json"
     output.write_text(json.dumps(results, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
