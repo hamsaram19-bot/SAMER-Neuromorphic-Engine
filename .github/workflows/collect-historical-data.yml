@@ -1,4 +1,4 @@
-# Re-run collection after handling short intermediate API pages.
+# Re-run collection with an explicit oldest-window availability probe.
 name: collect-historical-dataset
 on:
   push:
