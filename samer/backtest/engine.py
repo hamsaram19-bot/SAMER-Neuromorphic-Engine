@@ -7,7 +7,7 @@ This is a research simulator, not an exchange fill emulator.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from decimal import Decimal
+from decimal import Decimal, ROUND_DOWN
 from typing import Iterable
 
 from samer.market.historical_data import HistoricalCandle
@@ -27,6 +27,17 @@ class FundingEvent:
 
 
 @dataclass(frozen=True)
+class ContractRules:
+    """Current Toobit linear-contract filters, expressed in exchange units."""
+    contract_multiplier: Decimal = D("1")
+    min_underlying_qty: Decimal = D("0")
+    underlying_step_size: Decimal = D("0.00000001")
+    contract_qty_precision: Decimal = D("0.00000001")
+    min_notional_usdt: Decimal = D("0")
+    max_underlying_qty: Decimal | None = None
+
+
+@dataclass(frozen=True)
 class BacktestConfig:
     initial_equity: Decimal = D("10000")
     risk_per_trade_pct: Decimal = D("0.5")
@@ -38,6 +49,7 @@ class BacktestConfig:
     slippage_bps_per_side: Decimal = D("1")
     warmup_bars: int = 96
     test_window_bars: int = 672
+    contract_rules: ContractRules | None = None
     replay: ReplayConfig = ReplayConfig()
 
 
@@ -60,6 +72,8 @@ class BacktestTrade:
     return_on_initial_risk_pct: Decimal
     exit_reason: str
     holding_bars: int
+    contract_quantity: Decimal
+    contract_multiplier: Decimal
 
 
 @dataclass(frozen=True)
@@ -79,6 +93,8 @@ class BacktestMetrics:
     max_drawdown_pct: Decimal
     average_holding_bars: Decimal | None
     exposure_limited_entries: int
+    exchange_rule_rejected_entries: int
+    quantity_rounded_entries: int
 
 
 @dataclass(frozen=True)
@@ -128,6 +144,8 @@ class _Position:
     risk_cash: Decimal
     leverage_at_entry: Decimal
     funding_payment: Decimal = D("0")
+    contract_quantity: Decimal = D("0")
+    contract_multiplier: Decimal = D("1")
 
 
 def _validate_config(c: BacktestConfig) -> None:
@@ -143,6 +161,20 @@ def _validate_config(c: BacktestConfig) -> None:
         raise ValueError("stop loss and take profit must be below 100 percent")
     if c.warmup_bars < 1 or c.test_window_bars < 1:
         raise ValueError("warmup and test window must be positive")
+    if c.contract_rules is not None:
+        r = c.contract_rules
+        positive_rules = (r.contract_multiplier, r.underlying_step_size, r.contract_qty_precision)
+        if any(not x.is_finite() or x <= 0 for x in positive_rules):
+            raise ValueError("contract multiplier and quantity increments must be finite and positive")
+        nonnegative_rules = (r.min_underlying_qty, r.min_notional_usdt)
+        if any(not x.is_finite() or x < 0 for x in nonnegative_rules):
+            raise ValueError("contract minimum quantity/notional must be finite and non-negative")
+        if r.max_underlying_qty is not None and (
+            not r.max_underlying_qty.is_finite() or r.max_underlying_qty <= 0
+        ):
+            raise ValueError("contract maximum underlying quantity must be positive")
+        if r.max_underlying_qty is not None and r.min_underlying_qty > r.max_underlying_qty:
+            raise ValueError("contract minimum quantity exceeds maximum")
 
 
 def _adverse_fill(raw_price: Decimal, side: int, *, entry: bool, adverse_bps: Decimal) -> Decimal:
@@ -153,7 +185,8 @@ def _adverse_fill(raw_price: Decimal, side: int, *, entry: bool, adverse_bps: De
 
 
 def _metrics(trades: list[BacktestTrade], observations: int, equity_curve,
-             initial_equity: Decimal, exposure_limited: int) -> BacktestMetrics:
+             initial_equity: Decimal, exposure_limited: int,
+             exchange_rejected: int, quantity_rounded: int) -> BacktestMetrics:
     wins = [t for t in trades if t.net_pnl > 0]
     losses = [t for t in trades if t.net_pnl < 0]
     gross_profit = sum((t.net_pnl for t in wins), D("0"))
@@ -179,6 +212,8 @@ def _metrics(trades: list[BacktestTrade], observations: int, equity_curve,
         max_drawdown_pct=max_dd,
         average_holding_bars=(sum((D(t.holding_bars) for t in trades), D("0")) / D(len(trades))) if trades else None,
         exposure_limited_entries=exposure_limited,
+        exchange_rule_rejected_entries=exchange_rejected,
+        quantity_rounded_entries=quantity_rounded,
     )
 
 
@@ -234,6 +269,8 @@ def run_historical_backtest(
     trades: list[BacktestTrade] = []
     equity_curve: list[tuple[int, Decimal]] = []
     exposure_limited = 0
+    exchange_rejected = 0
+    quantity_rounded = 0
     funding_index = 0
     fold_trades: dict[int, list[BacktestTrade]] = {}
     fold_ranges: list[tuple[int, int, int]] = []
@@ -259,7 +296,34 @@ def run_historical_backtest(
             risk_per_unit = stop_loss_per_unit + round_trip_fee_per_unit
             qty_by_risk = risk_cash / risk_per_unit
             qty_by_leverage = cash * config.max_leverage / entry
-            qty = min(qty_by_risk, qty_by_leverage)
+            raw_qty = min(qty_by_risk, qty_by_leverage)
+            qty = raw_qty
+            contract_qty = raw_qty
+            rules = config.contract_rules
+            multiplier = D("1")
+            if rules is not None:
+                multiplier = rules.contract_multiplier
+                # Convert to contract units, round down to exchange precision,
+                # then enforce underlying LOT_SIZE step. Iterate to a stable
+                # quantity satisfying both independent exchange increments.
+                contract_qty = (raw_qty / multiplier / rules.contract_qty_precision).to_integral_value(rounding=ROUND_DOWN) * rules.contract_qty_precision
+                for _ in range(10):
+                    underlying_qty = contract_qty * multiplier
+                    underlying_qty = (underlying_qty / rules.underlying_step_size).to_integral_value(rounding=ROUND_DOWN) * rules.underlying_step_size
+                    next_contract_qty = (underlying_qty / multiplier / rules.contract_qty_precision).to_integral_value(rounding=ROUND_DOWN) * rules.contract_qty_precision
+                    if next_contract_qty == contract_qty:
+                        break
+                    contract_qty = next_contract_qty
+                qty = contract_qty * multiplier
+                if qty < raw_qty:
+                    quantity_rounded += 1
+                if (qty <= 0 or qty < rules.min_underlying_qty
+                        or qty * entry < rules.min_notional_usdt
+                        or (rules.max_underlying_qty is not None and qty > rules.max_underlying_qty)
+                        or (qty % rules.underlying_step_size) != 0
+                        or (contract_qty % rules.contract_qty_precision) != 0):
+                    exchange_rejected += 1
+                    qty = D("0")
             if qty > 0 and cash > 0:
                 if qty_by_risk > qty_by_leverage:
                     exposure_limited += 1
@@ -269,7 +333,7 @@ def run_historical_backtest(
                 cash -= entry_fee
                 position = _Position(pending_side, i, candle.open_time_ms, entry, qty,
                                      notional, stop, target, entry_fee, risk_cash,
-                                     notional / cash)
+                                     notional / cash, D("0"), contract_qty, multiplier)
             pending_side = None
 
         # Funding is charged only at exact bar-open funding timestamps while
@@ -319,6 +383,7 @@ def run_historical_backtest(
                 exit_fee=exit_fee, funding_payment=p.funding_payment, net_pnl=net,
                 return_on_initial_risk_pct=(net / p.risk_cash * D("100")) if p.risk_cash else D("0"),
                 exit_reason=exit_reason, holding_bars=i - p.entry_index + 1,
+                contract_quantity=p.contract_quantity, contract_multiplier=p.contract_multiplier,
             )
             trades.append(trade)
             decision_index = p.entry_index - 1
@@ -350,6 +415,7 @@ def run_historical_backtest(
                 exit_fee=exit_fee, funding_payment=p.funding_payment, net_pnl=net,
                 return_on_initial_risk_pct=(net / p.risk_cash * D("100")) if p.risk_cash else D("0"),
                 exit_reason="end_of_data", holding_bars=i - p.entry_index + 1,
+                contract_quantity=p.contract_quantity, contract_multiplier=p.contract_multiplier,
             )
             trades.append(trade)
             decision_index = p.entry_index - 1
@@ -365,7 +431,8 @@ def run_historical_backtest(
                 pending_side = 1 if record.fusion.score > 0 else -1
 
     metrics = _metrics(trades, len(data) - config.warmup_bars - 1,
-                       equity_curve, config.initial_equity, exposure_limited)
+                       equity_curve, config.initial_equity, exposure_limited,
+                       exchange_rejected, quantity_rounded)
     folds = []
     for fid, start, end in fold_ranges:
         ft = fold_trades.get(fid, [])
@@ -397,7 +464,7 @@ def run_historical_backtest(
     )
     return BacktestReport(
         symbol=symbol, interval=interval, source_classification=source_classification,
-        execution_model="next-bar-open; adverse spread/slippage; per-side fee; OHLC stop/target with stop-first ambiguity; optional timestamped funding",
+        execution_model="next-bar-open; adverse spread/slippage; per-side fee; OHLC stop/target with stop-first ambiguity; optional timestamped funding; current contract multiplier/LOT_SIZE/minNotional precision when supplied",
         config=config, metrics=metrics, validation=validation, trades=tuple(trades), folds=tuple(folds),
         equity_curve=tuple(equity_curve),
         data_limitations=(
@@ -405,7 +472,8 @@ def run_historical_backtest(
             "Spread, slippage and fees are caller-supplied assumptions unless independently sourced.",
             "Funding is included only when timestamped funding events with mark prices are supplied; absent funding is not zero-cost evidence.",
             "OHLC bars cannot reveal intrabar path; if stop and target both touch, stop is assumed first.",
-            "No liquidation engine, maintenance-margin tiers, partial fills, order-book queue, latency, or exchange contract filters are modeled.",
+            "Current contract quantity precision, LOT_SIZE, minNotional and contract multiplier are modeled only when current contract rules are supplied; historical rule changes are not reconstructed.",
+            "No liquidation engine, maintenance-margin tier transitions, partial fills, order-book queue, latency, or mark-price-triggered stop execution is modeled.",
             "One open position per symbol; no cross-symbol portfolio correlation or shared-margin simulation.",
             "Signals use only closed candles; execution begins no earlier than the next candle open.",
         ),
