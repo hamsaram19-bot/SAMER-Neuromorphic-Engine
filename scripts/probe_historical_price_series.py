@@ -75,7 +75,7 @@ def main() -> int:
                 try:
                     rows = method(
                         asset, "15m", from_time=start_ms,
-                        to_time=end_ms, limit=2000,
+                        to_time=end_ms, limit=5,
                     )
                     entry.setdefault(source, {})[window] = summarize(rows, field)
                     entry[source][window]["status"] = "available" if rows else "empty"
