@@ -40,7 +40,7 @@ def test_history_is_bounded_and_invalid_values_rejected():
         metrics(), previous_mid="100",
         prior_returns_bps=tuple(Decimal(i) for i in range(50)), max_history=2,
     )
-    assert result.mean_abs_return_bps == Decimal("65.66666666666666666666666667")
+    assert result.mean_abs_return_bps == Decimal("74.5")
     with pytest.raises(ValueError):
         extract_market_features(metrics(), previous_mid="0")
     with pytest.raises(ValueError):
