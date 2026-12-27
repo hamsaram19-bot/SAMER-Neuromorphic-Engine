@@ -80,3 +80,21 @@ A separate `trade_flow` module defines a strict contract for real trade prints. 
 **Important integration boundary:** the existing Toobit `trade` WebSocket topic is available as a transport, but its exact message schema and aggressor-side semantics have not been verified in this repository. Therefore this phase does not guess field names, wire this evidence into live decisions, or treat candle volume as order flow. The trade-flow specialist remains an isolated, testable research interface until an authoritative Toobit schema is verified and mapped by an explicit adapter.
 
 No order routing, credentials, Toobit execution permissions, persistent state, or live settings are changed. This branch is research-only; its model still requires a new walk-forward comparison before any promotion decision.
+
+
+## Toobit USDT-M public trade stream validation
+
+The official Toobit USDT-M WebSocket market-stream documentation specifies the `trade` topic envelope and `data[]` fields:
+- `v`: trade identifier
+- `t`: trade timestamp in milliseconds
+- `p`: price
+- `q`: quantity
+- `m`: documented as `true = buy`, `false = sell`
+
+The parser in `samer.exchange.toobit_ws.parse_toobit_trade_message` validates the envelope/topic, expected symbol, array/object structure, unique trade IDs within a frame, chronological non-negative timestamps, positive finite Decimal price/quantity, and strict boolean `m`. The resulting `TradePrint.trade_side` preserves only the exchange-documented buy/sell side.
+
+**Semantic limitation:** the public USDT-M page does not explicitly define `m` as buyer-maker, seller-maker, taker side, or aggressor side. The code therefore does not call it aggressor flow. The isolated `trade_side_flow` evidence carries the reason code `aggressor_semantics_unverified` and is not connected to candle replay, fusion, or execution. This prevents an unverified semantic assumption from influencing signal direction.
+
+The six-month model evaluation continues to use the verified Binance Vision OHLCV dataset only. No historical Toobit trade-print archive is present, so no claim is made that the trade-side specialist has been backtested or that Binance candles represent Toobit execution prices. Before any signal integration, obtain authoritative clarification of `m` semantics or a documented taker-side field, collect timestamped Toobit prints, and run a separate out-of-sample evaluation with exchange-specific costs.
+
+No live order capability, credentials, or execution settings are changed.
