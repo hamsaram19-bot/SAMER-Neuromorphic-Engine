@@ -70,8 +70,9 @@ def collect_and_archive(
     if not symbol:
         raise ValueError("could not resolve verified exchange symbol for archive")
     report = validate_klines(rows, asset=asset, symbol=symbol, interval=interval)
-    manifest = archive_report(report, destination, source="toobit_public_usdtm_klines",
-                              retrieved_at_ms=retrieved_at_ms)
-    manifest["requested_start_time_ms"] = start_time_ms
-    manifest["requested_end_time_ms"] = end_time_ms
-    return manifest
+    return archive_report(
+        report, destination, source="toobit_public_usdtm_klines",
+        retrieved_at_ms=retrieved_at_ms,
+        requested_start_time_ms=start_time_ms,
+        requested_end_time_ms=end_time_ms,
+    )
