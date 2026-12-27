@@ -9,7 +9,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Iterable
 
-from samer.market.historical_data import DataQualityReport
+from samer.market.historical_data import DataQualityReport, INTERVAL_MS
 
 
 def _atomic_write(path: Path, payload: bytes) -> None:
@@ -58,6 +58,10 @@ def archive_report(
         requested_start_time_ms < 0 or requested_end_time_ms < requested_start_time_ms
     ):
         raise ValueError("invalid requested archive range")
+    if requested_start_time_ms is not None:
+        step = INTERVAL_MS.get(report.interval)
+        if step is None or requested_start_time_ms % step or requested_end_time_ms % step:
+            raise ValueError("requested archive range must align to the candle interval")
     root = Path(destination)
     data_path = root.with_suffix(".jsonl")
     manifest_path = root.with_suffix(".manifest.json")
@@ -78,6 +82,14 @@ def archive_report(
         lines.append(json.dumps(item, sort_keys=True, separators=(",", ":")))
     data = ("\n".join(lines) + "\n").encode("utf-8")
     digest = hashlib.sha256(data).hexdigest()
+    expected_count = None
+    missing_count = None
+    coverage_ppm = None
+    if requested_start_time_ms is not None:
+        step = INTERVAL_MS[report.interval]
+        expected_count = (requested_end_time_ms - requested_start_time_ms) // step + 1
+        missing_count = max(0, expected_count - len(report.candles))
+        coverage_ppm = min(1_000_000, len(report.candles) * 1_000_000 // expected_count)
     manifest = {
         "schema_version": 1, "source": source,
         "retrieved_at_ms": retrieved_at_ms,
@@ -91,6 +103,9 @@ def archive_report(
         "data_file": data_path.name,
         "requested_start_time_ms": requested_start_time_ms,
         "requested_end_time_ms": requested_end_time_ms,
+        "expected_candle_count": expected_count,
+        "missing_candle_count": missing_count,
+        "coverage_ppm": coverage_ppm,
     }
     manifest_bytes = (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode("utf-8")
     # Write data first; publish manifest last as the commit marker.
