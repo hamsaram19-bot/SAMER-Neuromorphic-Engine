@@ -184,6 +184,33 @@ class ToobitReadOnlyClient:
             from_time=from_time, to_time=to_time, limit=limit,
         )
 
+    def funding_rate_history(self, asset: str, *, from_id: int | None = None,
+                             limit: int = 1000) -> list[dict]:
+        """Fetch public historical USDT-M funding settlements by descending record ID."""
+        if asset not in ALLOWED_ASSETS:
+            raise ValueError("asset is not in the configured allowlist")
+        if not isinstance(limit, int) or not 1 <= limit <= 1000:
+            raise ValueError("funding history limit must be between 1 and 1000")
+        if from_id is not None and (not isinstance(from_id, int) or from_id <= 0):
+            raise ValueError("from_id must be a positive record ID")
+        contract = self.eligible_contracts().get(asset)
+        symbol = contract.get("symbol") if contract else None
+        if not symbol:
+            raise ToobitAPIError(f"No active linear USDT-M contract verified for {asset}")
+        params = [("symbol", symbol), ("limit", str(limit))]
+        if from_id is not None:
+            params.append(("fromId", str(from_id)))
+        result = self._get("/api/v1/futures/historyFundingRate", params)
+        if not isinstance(result, list) or any(not isinstance(row, dict) for row in result):
+            raise ToobitAPIError("Toobit funding history response must be an object array")
+        required = {"id", "symbol", "settleTime", "settleRate", "period", "fundingType"}
+        for row in result:
+            if not required.issubset(row) or row["symbol"] != symbol:
+                raise ToobitAPIError("Toobit funding history row is missing fields or has a mismatched symbol")
+            if str(row["fundingType"]) not in {"0", "1"}:
+                raise ToobitAPIError("Toobit funding history has an unknown funding type")
+        return result
+
     def balances(self):
         return self._get("/api/v1/futures/balance", signed=True)
 
