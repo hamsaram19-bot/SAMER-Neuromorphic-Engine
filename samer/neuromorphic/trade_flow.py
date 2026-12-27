@@ -88,9 +88,11 @@ def build_trade_flow_evidence(
     if ttl_ms <= 0 or observed_at_ms < window.end_ms:
         raise ValueError("invalid evidence timestamp or TTL")
     value = max(Decimal("-1"), min(Decimal("1"), window.signed_imbalance))
-    confidence = min(Decimal("1"), abs(value))
+    # A single recent REST/WS exact-tuple comparison disagreed. Keep this
+    # channel diagnostic-only until Toobit confirms m semantics in writing.
+    confidence = Decimal("0")
     return SpecialistEvidence(
         "trade_side_flow", value, confidence, observed_at_ms,
         observed_at_ms + ttl_ms,
-        ("ws_m_crosschecked_against_rest_ibm", "taker_side_is_opposite_maker_side"),
+        ("m_to_buyer_maker_mapping_provisional", "exchange_semantics_not_authoritatively_confirmed", "diagnostic_only_zero_confidence"),
     )
