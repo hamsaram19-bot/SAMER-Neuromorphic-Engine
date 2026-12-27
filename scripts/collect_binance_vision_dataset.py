@@ -19,11 +19,12 @@ ASSETS = ("BTC", "ETH", "SOL", "TRX", "XAU")
 STEP_MS = INTERVAL_MS["15m"]
 
 
-def subtract_calendar_months(day: date, months: int) -> date:
-    month_index = day.year * 12 + day.month - 1 - months
+def subtract_calendar_months(moment: datetime, months: int) -> datetime:
+    month_index = moment.year * 12 + moment.month - 1 - months
     year, month_zero = divmod(month_index, 12)
     month = month_zero + 1
-    return date(year, month, min(day.day, calendar.monthrange(year, month)[1]))
+    day = min(moment.day, calendar.monthrange(year, month)[1])
+    return moment.replace(year=year, month=month, day=day)
 
 
 def main() -> int:
@@ -38,8 +39,9 @@ def main() -> int:
     now = datetime.now(timezone.utc)
     now_ms = int(now.timestamp() * 1000)
     end_ms = (now_ms // STEP_MS) * STEP_MS - STEP_MS
-    start_day = subtract_calendar_months(now.date(), args.months)
-    start_ms = (int(datetime(start_day.year, start_day.month, start_day.day, tzinfo=timezone.utc).timestamp() * 1000) // STEP_MS) * STEP_MS
+    start_moment = subtract_calendar_months(now, args.months)
+    start_ms = (int(start_moment.timestamp() * 1000) // STEP_MS) * STEP_MS
+    start_day = datetime.fromtimestamp(start_ms / 1000, tz=timezone.utc).date()
     end_day = datetime.fromtimestamp(end_ms / 1000, tz=timezone.utc).date()
     retrieved_at_ms = now_ms
 
