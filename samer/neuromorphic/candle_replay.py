@@ -60,7 +60,7 @@ def replay_candles_shadow(
         )
         features = MarketFeatures(
             symbol=candle.symbol,
-            observed_at_ms=candle.open_time_ms,
+            observed_at_ms=candle.open_time_ms + 900_000,
             mid_price=candle.close,
             spread_bps=Decimal("0"),
             depth_imbalance=Decimal("0"),
