@@ -82,8 +82,11 @@ def collect_asset(client: ToobitReadOnlyClient, asset: str, start_ms: int,
     if not records:
         raise ValueError(f"no Toobit funding settlements returned for {asset} in requested range")
 
-    mark_start = (start_ms // MARK_INTERVAL_MS) * MARK_INTERVAL_MS
-    mark_end = (end_ms // MARK_INTERVAL_MS) * MARK_INTERVAL_MS
+    required_settlements = [row["timestamp_ms"] for row in records]
+    if any(timestamp % MARK_INTERVAL_MS for timestamp in required_settlements):
+        raise ValueError("funding settlement timestamps are not aligned to hourly mark-price bars")
+    mark_start = min(required_settlements)
+    mark_end = max(required_settlements)
     mark_by_time = {}
     cursor_end = mark_end
     for _ in range(10):
