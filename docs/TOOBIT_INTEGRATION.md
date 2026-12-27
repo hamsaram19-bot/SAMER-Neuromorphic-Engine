@@ -135,3 +135,13 @@ The public USDT-M market-data documentation exposes `GET /api/v1/futures/history
 Funding history does not itself include the mark price used to calculate the notional cashflow. The collector therefore joins each settlement only to an exact-timestamp public mark-price kline from `GET /quote/v1/markPrice/klines`, using the 1h candle open at the settlement timestamp. It paginates backward because the endpoint may return only the newest page. No nearest timestamp, traded close, or Binance mark price is substituted. Any unmatched settlement causes that asset's archive to fail closed.
 
 The collector writes normalized JSONL and a SHA-256 manifest per contract. The 60-day automated collection window is intentionally aligned to the current contiguous Toobit OHLCV history, not represented as a six-month funding archive. All endpoints are public; no API key or secret is used. Historical mark-price coverage is not assumed complete beyond the observed verified range.
+
+
+### Observed 60-day funding archive and recent-window backtest
+
+The successful public collector run (2026-12-27) produced exact-timestamp 1h mark-price matches for every funding settlement in the 60-day request:
+- BTC, ETH, SOL and TRX: 180 records each, period 8H.
+- XAU: 360 records, period 4H.
+- No missing mark-price matches, no credentials and no order submissions.
+
+The companion six-month 15m kline request still returned only 3,499 recent contiguous candles per asset (19.9157% coverage, zero internal gaps), from 2026-11-21 11:15 UTC through 2026-12-27 21:45 UTC. Therefore the engine ran a Toobit recent-window diagnostic using actual Toobit candles and funding cashflows, but its validation gate rejected every asset because the six-month history was incomplete. See docs/HISTORICAL_BACKTEST_VALIDATION.md for trade-level metrics and reasons.
