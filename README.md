@@ -2,7 +2,7 @@
 
 A compact, safety-first trading system for **Toobit USDT-M Futures**, designed from a clean slate.
 
-> **Current status: Phase 4 shadow evaluation foundation implemented; six-month Binance research data is accepted; the first OHLCV walk-forward showed negative net expectancy under the illustrative 5 bps cost scenario. The multi-horizon momentum + volume-confirmation correction and locked 70/30 calibration are complete. Calibration failed: validation median net expectancy was -9.945 bps at a 10 bps assumed cost, and the untouched holdout was negative on all five assets. No model was promoted. Live execution remains disabled.** The repository includes validated runtime/state foundations, Toobit read-only REST/WebSocket connectivity, feed health/reconnect controls, snapshot order-book storage, deterministic market features, specialist evidence fusion, prefix-safe replay, and chronological walk-forward reporting. No real-market profitability claim is made. Live order submission is not implemented or enabled.
+> **Current status: Phase 4 shadow evaluation foundation implemented; six-month Binance research data is accepted; the first OHLCV walk-forward showed negative net expectancy under the illustrative 5 bps cost scenario. The initial OHLCV calibration failed. A separate frozen 15m/1h/4h plus candle-flow-proxy research signal has now also been evaluated: average net expectancy was negative for all five assets at 5/10/20 bps assumptions. Neither model is promoted. Live execution remains disabled.** The repository includes validated runtime/state foundations, Toobit read-only REST/WebSocket connectivity, feed health/reconnect controls, snapshot order-book storage, deterministic market features, specialist evidence fusion, prefix-safe replay, and chronological walk-forward reporting. No real-market profitability claim is made. Live order submission is not implemented or enabled.
 
 ## Mission
 
@@ -85,6 +85,6 @@ Historical-data foundation: public Toobit USDT-M kline retrieval is metadata-gat
 - Archive checksums and normalized JSONL SHA-256 manifests were independently verified.
 - The first OHLCV walk-forward baseline is complete and showed negative average net expectancy under an illustrative 5 bps round-trip cost assumption.
 - The OHLCV shadow signal uses multi-horizon momentum with volume confirmation; volatility is a risk modifier, not a directional bearish vote.
-- The 36-configuration shared search retained the baseline and failed its acceptance gate; the final 30% holdout was negative on all five assets at 5/10/20 bps assumptions. No model or live settings were promoted.
+- The 36-configuration shared search retained the baseline and failed its acceptance gate. A second fixed multi-timeframe/candle-flow-proxy experiment also showed negative net expectancy on all five assets at 5/10/20 bps assumptions. No model or live settings were promoted.
 
-See [Binance historical data](docs/BINANCE_HISTORICAL_DATA.md), [baseline Walk-Forward results](docs/BINANCE_WALK_FORWARD.md), [signal calibration protocol](docs/BINANCE_SIGNAL_CALIBRATION.md), and the `scripts/calibrate_binance_signal.py` runner.
+See [Binance historical data](docs/BINANCE_HISTORICAL_DATA.md), [baseline Walk-Forward results](docs/BINANCE_WALK_FORWARD.md), [signal calibration protocol](docs/BINANCE_SIGNAL_CALIBRATION.md), [multi-timeframe flow-proxy results](docs/MULTIFRAME_FLOW_PROXY_RESEARCH.md), and the `scripts/evaluate_multiframe_binance.py` runner.
