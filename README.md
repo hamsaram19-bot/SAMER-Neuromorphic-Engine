@@ -2,7 +2,7 @@
 
 A compact, safety-first trading system for **Toobit USDT-M Futures**, designed from a clean slate.
 
-> **Current status: Phase 2 — foundational runtime.** The repository now includes validated environment settings, atomic versioned state persistence, an exchange adapter protocol, a safe bootstrap script, and initial tests. Live exchange calls and live order submission are not implemented or enabled.
+> **Current status: read-only market-data foundation complete; Phase 4 shadow inference is under construction.** The repository includes validated runtime/state foundations, Toobit read-only REST/WebSocket connectivity, feed health/reconnect controls, snapshot order-book storage, and read-only liquidity metrics. Deterministic market features, regime labels, and bounded evidence traces are being added in shadow-only form. Live order submission is not implemented or enabled.
 
 ## Mission
 
@@ -54,7 +54,10 @@ Copy `.env.example` into a private environment configuration only for local deve
 - `samer/state_store.py`: atomic, versioned JSON state persistence.
 - `samer/exchange/base.py`: asynchronous exchange adapter contract.
 - `samer/exchange/toobit.py`: read-only signed REST client and live contract metadata validation.
-- `samer/exchange/toobit_ws.py`: optional public market WebSocket stream.
+- `samer/exchange/toobit_ws.py`: optional public market WebSocket stream with health, reconnect, and snapshot lifecycle controls.
+- `samer/exchange/order_book_metrics.py`: read-only depth/spread/liquidity diagnostics.
+- `samer/market/`: deterministic price/liquidity features and regime labels (shadow only).
+- `samer/neuromorphic/`: bounded decaying evidence traces (shadow only).
 - `docs/TOOBIT_INTEGRATION.md`: verified API paths and safety boundary.
 - `deploy.py`: safe preflight; live execution is hard-disabled.
 - `tests/`: initial configuration and persistence tests.
