@@ -9,6 +9,9 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+# Allow direct execution from the repository root without requiring installation.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from samer.exchange.toobit import ToobitAPIError, ToobitReadOnlyClient
 from samer.market.historical_collector import collect_and_archive
 from samer.market.historical_data import INTERVAL_MS
