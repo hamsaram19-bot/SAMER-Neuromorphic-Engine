@@ -35,3 +35,10 @@ The REST `GET /quote/v1/depth` response contains timestamp and levels but no sha
 ## Order-book store lifecycle
 
 `OrderBookStore` keeps one immutable partial-depth snapshot per subscribed symbol. Replacements require a strictly newer source timestamp; equal timestamps are rejected conservatively because Toobit's depth version is not a guaranteed unique sequence. Reads evict stale or materially future-dated books. The reconnecting consumer clears subscribed symbols before each connection attempt and in the stream's `finally` block, so a dropped or cancelled connection cannot leave an apparently usable stale book in memory. This store is an in-memory market-data cache, not persistent trading state or a full-depth reconstruction.
+
+
+## Read-only microstructure diagnostics
+
+`compute_order_book_metrics` calculates best-bid/ask mid-price, absolute spread, spread in basis points, summed visible bid/ask quantities, and quantity imbalance over a configurable number of levels. Optional buy/sell sweep estimates walk the visible asks/bids for a requested quantity and report VWAP and estimated slippage only when the requested amount is fully covered by the snapshot. Insufficient visible depth is explicitly flagged; partial fills are never presented as complete estimates.
+
+**Unit boundary:** quantities and target quantities retain the raw quantity unit supplied by the depth payload. This module does not infer underlying units, contract multipliers, quote notional, fees, funding, or executable order sizes. Those require verified contract metadata and exchange semantics. Metrics are diagnostics only: they do not generate signals, authorize trades, or submit orders.
