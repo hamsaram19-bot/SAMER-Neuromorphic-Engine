@@ -173,3 +173,8 @@ Acceptance:
 
 
 **Observed historical collection (2026-12-27):** Toobit live metadata verified linear USDT-M contracts for BTC, ETH, SOL, TRX, and XAU. The six-month 15m request expected 17,569 candles per asset, but the public kline endpoint returned 3,499 consecutive candles per asset (2026-11-21 10:00 UTC through 2026-12-27 20:30 UTC), about 19.92% coverage. A direct probe of the requested oldest window (2026-06-27 onward) returned zero candles for all five symbols. These artifacts are partial only and are not accepted as a six-month walk-forward dataset. Full six-month coverage remains blocked pending a supported historical source or a separately approved supplemental data source.
+
+
+**Supplemental Toobit price-series probe (2026-12-27):** Read-only readers and a repeatable GitHub Actions probe were added for the official mark-price and index-price kline endpoints. For all five verified contracts, the oldest requested 10-day window (starting 2026-06-27 UTC) returned zero rows for both series, while a recent-window control returned five rows for each series. This confirms endpoint connectivity and current data availability, but does not recover the missing six-month history. These series also have no traded volume and remain distinct from contract OHLCV. No six-month dataset acceptance is granted.
+
+**External-source candidate:** Binance USDⓈ-M Futures exposes historical 15m klines; Binance also documents XAUUSDT as a TradFi perpetual introduced on 2026-01-05. This may provide a separate cross-venue benchmark for the requested 2026-06 to 2026-12 period, subject to a live symbol/coverage probe. It must remain tagged as Binance data and cannot be substituted for Toobit fills, volume, fees, funding, or execution-performance evidence.
