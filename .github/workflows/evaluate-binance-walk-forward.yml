@@ -1,0 +1,49 @@
+name: Binance OHLCV Walk-Forward Research
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "samer/market/binance_dataset.py"
+      - "samer/neuromorphic/candle_replay.py"
+      - "samer/neuromorphic/candle_walk_forward.py"
+      - "scripts/evaluate_binance_walk_forward.py"
+      - "tests/test_binance_dataset.py"
+      - "tests/test_candle_walk_forward.py"
+      - ".github/workflows/evaluate-binance-walk-forward.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install project and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Download accepted Binance Vision dataset
+        uses: actions/download-artifact@v4
+        with:
+          name: binance-vision-usdm-15m-6mo
+          repository: hamsaram19-bot/SAMER-Neuromorphic-Engine
+          run-id: 52170824006
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/binance_vision_historical
+      - name: Run walk-forward evaluation
+        run: |
+          python scripts/evaluate_binance_walk_forward.py \
+            --data-dir artifacts/binance_vision_historical \
+            --output artifacts/binance_walk_forward
+      - name: Upload walk-forward report
+        uses: actions/upload-artifact@v4
+        with:
+          name: binance-walk-forward-report
+          path: artifacts/binance_walk_forward/walk-forward-report.json
+          retention-days: 30
