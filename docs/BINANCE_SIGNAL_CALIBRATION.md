@@ -98,3 +98,20 @@ The parser in `samer.exchange.toobit_ws.parse_toobit_trade_message` validates th
 The six-month model evaluation continues to use the verified Binance Vision OHLCV dataset only. No historical Toobit trade-print archive is present, so no claim is made that the trade-side specialist has been backtested or that Binance candles represent Toobit execution prices. Before any signal integration, obtain authoritative clarification of `m` semantics or a documented taker-side field, collect timestamped Toobit prints, and run a separate out-of-sample evaluation with exchange-specific costs.
 
 No live order capability, credentials, or execution settings are changed.
+
+
+## Multi-timeframe model — six-month OOS walk-forward result
+
+The pull-request evaluation completed successfully using the same verified Binance Vision USDⓈ-M 15m dataset (17,569 candles per asset; 17,472 scored observations after 96-bar warmup). This evaluates the new fixed multi-timeframe OHLCV model only; the Toobit trade-side parser is not part of this historical simulation because no Toobit trade-print archive is available.
+
+| Asset | Candidate rate | Gross win rate | Avg gross / candidate | Avg net / candidate at 5 bps | Avg net / candidate at 10 bps |
+|---|---:|---:|---:|---:|---:|
+| BTC | 26.02% | 47.58% | +0.525 bps | -4.475 bps | -9.475 bps |
+| ETH | 25.08% | 47.08% | +1.202 bps | -3.798 bps | -8.798 bps |
+| SOL | 24.80% | 45.26% | -0.252 bps | -5.252 bps | -10.252 bps |
+| TRX | 26.05% | 49.85% | +0.266 bps | -4.734 bps | -9.734 bps |
+| XAU | 28.94% | 48.05% | -0.082 bps | -5.082 bps | -10.082 bps |
+
+At 20 bps round-trip, average net per candidate was respectively -19.475, -18.798, -20.252, -19.734 and -20.082 bps. All five assets are negative after even the illustrative 5 bps round-trip cost. Compared with the prior single-horizon baseline, gross average improved on BTC and ETH but deteriorated on SOL, TRX and XAU; this is not a robust cross-asset improvement.
+
+**Decision: reject promotion.** The new multi-timeframe model does not demonstrate positive net expectancy after the modeled costs. It remains research-only. The evaluation does not include actual exchange fills, Toobit spreads, fees, funding, market impact, latency, or portfolio-level overlapping positions; Binance is the research venue and is not a proxy for Toobit execution. The separate Toobit trade-side parser passed unit tests but has not been wired into inference or evaluated on historical Toobit prints.
