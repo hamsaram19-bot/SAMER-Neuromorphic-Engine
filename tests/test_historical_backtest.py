@@ -106,3 +106,12 @@ def test_regular_and_special_funding_records_at_same_settlement_are_both_applied
     charged = [t for t in report.trades if t.funding_payment != 0]
     assert charged
     assert sum((t.funding_payment for t in charged), D("0")) == report.metrics.funding_paid
+
+
+def test_partial_history_can_run_for_diagnostics_but_never_passes_validation():
+    report = run_historical_backtest(
+        tape(), config=cfg(),
+        source_classification="toobit_public_usdtm_ohlcv_partial_range",
+    )
+    assert report.validation.status == "REJECTED_OR_INSUFFICIENT"
+    assert "market_history_not_complete_or_source_unverified" in report.validation.reason_codes
