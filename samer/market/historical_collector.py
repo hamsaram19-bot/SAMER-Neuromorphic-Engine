@@ -66,7 +66,7 @@ def collect_and_archive(
             rows_by_time[timestamp] = row
 
         oldest_time = page_times[0]
-        if oldest_time <= start_time_ms or len(page) < page_limit:
+        if oldest_time <= start_time_ms:
             break
         next_end = oldest_time - step
         if next_end >= cursor_end:
