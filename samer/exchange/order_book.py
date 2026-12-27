@@ -17,8 +17,8 @@ class OrderBookSnapshot:
 def parse_depth_snapshot(message: dict) -> OrderBookSnapshot:
     """Parse one complete Toobit depth frame; never apply diffDepth deltas."""
     try:
-        if message.get("topic") != "depth" or message.get("f") is not True:
-            raise ValueError("A first/full depth snapshot frame is required")
+        if message.get("topic") != "depth":
+            raise ValueError("A Toobit depth snapshot frame is required")
         rows = message["data"]
         if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
             raise ValueError("Expected exactly one depth snapshot payload")
