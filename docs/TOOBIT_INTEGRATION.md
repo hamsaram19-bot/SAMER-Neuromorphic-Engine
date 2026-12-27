@@ -64,3 +64,8 @@ This path is public/read-only and does not use API credentials or expose order m
 
 
 The historical collector pages backward from the requested end timestamp. Each archived manifest includes expected/missing candle counts and coverage in parts per million; a dataset is complete only when the requested aligned range is fully covered. Partial archives remain labeled partial and must not be used as a full six-month walk-forward dataset.
+
+
+### Observed public historical coverage
+
+A live collection run on 2026-12-27 confirmed active linear USDT-M symbols for BTC, ETH, SOL, TRX, and XAU. The six-month 15m request expected 17,569 candles per symbol. The endpoint yielded 3,499 contiguous candles per symbol, from 2026-11-21 10:00 UTC to 2026-12-27 20:30 UTC (19.9157% coverage); a direct query for the oldest requested window returned no rows. The collector records each dataset as partial, including missing counts and SHA-256. Do not feed these partial artifacts to a six-month walk-forward evaluation. The run artifact is retained in GitHub Actions for 30 days.
