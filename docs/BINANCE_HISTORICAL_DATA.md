@@ -38,3 +38,22 @@ Archives are written separately under `artifacts/binance_vision_historical`. The
 ## Research restrictions
 
 Binance candles may be used for separately labeled cross-venue model research after quality acceptance. They must not be used to claim Toobit execution prices, traded volume, fills, fees, funding, or strategy profitability on Toobit. Do not combine venue data into a single candle series without an explicit, reviewed cross-venue normalization design.
+
+
+## Completed collection — 2026-12-27
+
+The corrected six-calendar-month window is 2026-06-26 23:45 UTC through 2026-12-26 23:45 UTC.
+
+| Symbol | Candles | Expected | Coverage | Internal gaps | Missing daily files |
+|---|---:|---:|---:|---:|---:|
+| BTCUSDT | 17,569 | 17,569 | 100% | 0 | 0 |
+| ETHUSDT | 17,569 | 17,569 | 100% | 0 | 0 |
+| SOLUSDT | 17,569 | 17,569 | 100% | 0 | 0 |
+| TRXUSDT | 17,569 | 17,569 | 100% | 0 | 0 |
+| XAUUSDT | 17,569 | 17,569 | 100% | 0 | 0 |
+
+All 184 daily ZIPs per symbol passed their published SHA-256 checksums. Downloaded JSONL hashes were independently recalculated and matched all five manifests. No archive download/checksum errors were recorded. Total: 87,845 candles from 920 daily archives.
+
+GitHub Actions run: [collect-binance-historical-data #9](https://github.com/hamsaram19-bot/SAMER-Neuromorphic-Engine/actions/runs/52170824006). Artifact: `binance-vision-usdm-15m-6mo` (30-day retention).
+
+**Acceptance boundary:** accepted as a complete Binance USDⓈ-M research dataset only. It is not Toobit data. The archive path confirms the historical symbol/date files, but no current live `exchangeInfo` verification was obtained from the restricted REST environment. Do not use this dataset to claim Toobit fills, execution prices, fees, funding, or profitability.
