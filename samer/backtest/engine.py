@@ -202,15 +202,26 @@ def run_historical_backtest(
     symbol, interval = data[0].symbol, data[0].interval
     if interval != "15m":
         raise ValueError("this engine version supports validated 15m candles only")
-    if any(c.symbol != symbol or c.interval != interval for c in data):
-        raise ValueError("one backtest must contain exactly one symbol and interval")
+    asset = data[0].asset
+    if any(c.symbol != symbol or c.asset != asset or c.interval != interval for c in data):
+        raise ValueError("one backtest must contain exactly one asset, symbol and interval")
+    for candle in data:
+        if candle.open_time_ms < 0 or candle.open_time_ms % 900_000:
+            raise ValueError("candle timestamps must be non-negative and 15m-aligned")
+        values = (candle.open, candle.high, candle.low, candle.close, candle.volume)
+        if any(not isinstance(value, Decimal) or not value.is_finite() for value in values):
+            raise ValueError("OHLCV fields must be finite Decimal values")
+        if min(candle.open, candle.high, candle.low, candle.close) <= 0 or candle.volume < 0:
+            raise ValueError("OHLC prices must be positive and volume non-negative")
+        if candle.high < max(candle.open, candle.close, candle.low) or candle.low > min(candle.open, candle.close, candle.high):
+            raise ValueError("inconsistent OHLC bounds")
     for a, b in zip(data, data[1:]):
         if b.open_time_ms - a.open_time_ms != 900_000:
             raise ValueError("backtest candles must be contiguous 15m rows")
 
     funding = tuple(sorted(funding_events, key=lambda x: x.timestamp_ms))
     for event in funding:
-        if event.symbol != symbol or event.timestamp_ms % 900_000:
+        if event.symbol != symbol or event.timestamp_ms < 0 or event.timestamp_ms % 900_000:
             raise ValueError("funding event symbol/time must match and align to 15m boundary")
         if not event.rate.is_finite() or not event.mark_price.is_finite() or event.mark_price <= 0:
             raise ValueError("funding rate and mark price must be finite; mark price positive")
