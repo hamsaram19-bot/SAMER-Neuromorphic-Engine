@@ -39,6 +39,15 @@ def test_index_klines_uses_live_contract_index_symbol():
     assert signed is False
 
 
+def test_index_klines_derives_pair_from_verified_underlying_and_quote_when_index_is_base_only():
+    client = FakeClient({"BTC": {
+        "symbol": "BTC-SWAP-USDT", "index": "BTC",
+        "underlying": "BTC", "quoteAsset": "USDT",
+    }})
+    client.index_price_klines("BTC", "15m", from_time=100, to_time=200)
+    assert ("symbol", "BTCUSDT") in client.request[1]
+
+
 def test_historical_price_klines_rejects_bad_envelope_and_bad_rows():
     for response in ([], {"code": 500, "data": []}, {"code": 200, "data": [1]}):
         client = FakeClient({"BTC": {"symbol": "BTC-SWAP-USDT"}}, response)
