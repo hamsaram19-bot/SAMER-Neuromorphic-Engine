@@ -44,3 +44,28 @@ python scripts/calibrate_binance_signal.py \
 ```
 
 The report is written to `signal-calibration-report.json`.
+
+
+## Completed calibration — 2026-12-28
+
+GitHub Actions completed the 36-configuration shared grid and locked holdout evaluation for all five symbols. The calibration gate **failed** and the optimizer retained the baseline parameters; no configuration qualified for promotion.
+
+- Validation segment: first 70%; selection cost assumption: 10 bps round trip.
+- Validation median per-asset average net expectancy: **-9.945 bps per candidate**.
+- Positive validation assets: **0 of 5**.
+- Minimum candidate coverage across assets: **25.83%** (coverage was not the reason for rejection).
+- Rejection reasons: non-positive median net expectancy and fewer than four assets with positive validation expectancy.
+
+The frozen baseline was then evaluated on the untouched final 30% (5,270 observations per asset):
+
+| Asset | Candidates | Coverage | Win rate at 5 bps | Average gross bps | Average net at 5 bps | Average net at 10 bps |
+|---|---:|---:|---:|---:|---:|---:|
+| BTC | 1,370 | 26.00% | 41.46% | +1.598 | -3.402 | -8.402 |
+| ETH | 1,342 | 25.46% | 40.91% | +3.419 | -1.581 | -6.581 |
+| SOL | 1,298 | 24.63% | 41.45% | +0.868 | -4.132 | -9.132 |
+| TRX | 1,349 | 25.60% | 29.21% | +0.434 | -4.566 | -9.566 |
+| XAU | 1,503 | 28.52% | 33.33% | +0.458 | -4.542 | -9.542 |
+
+At 20 bps, average net expectancy was also negative for every asset. The locked holdout therefore confirms the no-go decision. The model was **not promoted**, and no live or Toobit configuration was changed.
+
+Evidence: [calibration workflow run #4](https://github.com/hamsaram19-bot/SAMER-Neuromorphic-Engine/actions/runs/52172817591), report artifact `binance-signal-calibration-report` (30-day retention).
