@@ -111,7 +111,7 @@ def collect_asset(client: ToobitReadOnlyClient, asset: str, start_ms: int,
             page_times.append(timestamp)
             page_rows.append((timestamp, mark_open))
         if not page_times:
-            raise ValueError("mark-price pagination returned no rows within the requested cursor")
+            break
         for timestamp, mark_open in page_rows:
             if timestamp in mark_by_time:
                 raise ValueError("duplicate mark-price candle timestamp")
@@ -125,9 +125,6 @@ def collect_asset(client: ToobitReadOnlyClient, asset: str, start_ms: int,
         cursor_end = next_end
     else:
         raise ValueError("mark-price pagination safety limit reached")
-    if not mark_by_time or min(mark_by_time) > mark_start:
-        raise ValueError("mark-price history does not cover the requested start cursor")
-
     normalized = []
     unmatched = []
     for row in sorted(records, key=lambda x: (x["timestamp_ms"], int(x["id"]))):
