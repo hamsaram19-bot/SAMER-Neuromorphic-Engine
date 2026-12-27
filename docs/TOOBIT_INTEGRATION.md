@@ -47,3 +47,12 @@ The REST `GET /quote/v1/depth` response contains timestamp and levels but no sha
 ## Freshness-gated market observer
 
 `MarketObserver` is the read-only bridge between `OrderBookStore` and the microstructure calculator. It returns diagnostics only when the requested symbol has a currently fresh snapshot; missing or expired data returns `None` rather than a zero-valued or stale metric. Configuration validates depth-level and spread thresholds. The observer does not mutate the book, infer contract units, emit trading signals, or call private exchange endpoints.
+
+
+## Historical market-data ingestion (read-only)
+
+The public USDT-M candle source is `GET /quote/v1/klines` on `https://api.toobit.com`. Supported request fields are the exact contract `symbol`, `interval`, optional `startTime` / `endTime` in milliseconds, and `limit` (maximum 1000). The adapter resolves each asset to a current `TRADING`, linear, USDT-quoted contract from `exchangeInfo`; it never guesses aliases. If a requested asset (including XAU or TRX) is absent from current eligible metadata, collection fails closed for that asset rather than substituting a spot symbol or another instrument.
+
+`validate_klines` parses the exchange array with Decimal prices/volume, enforces positive OHLC prices, non-negative volume, valid OHLC bounds, interval-aligned strictly increasing unique open timestamps, and reports missing intervals as gaps without synthesizing candles. Empty, malformed, mixed-asset, or out-of-order input is rejected. Fixed-duration intervals are supported for gap checks; monthly bars are deliberately excluded because their duration is calendar-dependent. Data must retain source, exact exchange symbol, interval, retrieval time, and requested range when persisted by a future dataset job. The current implementation validates and returns data in memory; it does not claim that a historical dataset has already been downloaded or archived.
+
+This path is public/read-only and does not use API credentials or expose order methods. The final in-progress candle must be excluded from out-of-sample labels by the evaluation job; the collector's raw response alone does not establish candle finality.
