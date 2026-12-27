@@ -85,43 +85,45 @@ def collect_asset(client: ToobitReadOnlyClient, asset: str, start_ms: int,
     mark_start = (start_ms // MARK_INTERVAL_MS) * MARK_INTERVAL_MS
     mark_end = (end_ms // MARK_INTERVAL_MS) * MARK_INTERVAL_MS
     mark_by_time = {}
-    cursor = mark_start
+    cursor_end = mark_end
     for _ in range(10):
         mark_rows = client.mark_price_klines(
-            asset, MARK_INTERVAL, from_time=cursor, to_time=mark_end, limit=2000,
+            asset, MARK_INTERVAL, from_time=mark_start, to_time=cursor_end, limit=2000,
         )
         if not mark_rows:
             break
         page_times = []
+        page_rows = []
         for row in mark_rows:
             if row.get("symbol") != symbol:
                 raise ValueError("mark-price row symbol mismatch")
             timestamp = int(row["time"])
-            if timestamp < cursor or timestamp > mark_end:
+            if timestamp < mark_start or timestamp > cursor_end:
                 continue
             if timestamp % MARK_INTERVAL_MS:
                 raise ValueError("mark-price timestamp is not aligned to the requested 1h interval")
             mark_open = decimal_value(row["open"], "mark-price open")
             if mark_open <= 0:
                 raise ValueError("mark price must be positive")
+            page_times.append(timestamp)
+            page_rows.append((timestamp, mark_open))
+        if not page_times:
+            raise ValueError("mark-price pagination returned no rows within the requested cursor")
+        for timestamp, mark_open in page_rows:
             if timestamp in mark_by_time:
                 raise ValueError("duplicate mark-price candle timestamp")
             mark_by_time[timestamp] = mark_open
-            page_times.append(timestamp)
-        if not page_times:
-            raise ValueError("mark-price pagination returned no rows within the requested cursor")
         oldest = min(page_times)
-        newest = max(page_times)
-        if oldest != cursor:
-            raise ValueError("mark-price history does not cover the requested start cursor")
-        if newest >= mark_end:
+        if oldest <= mark_start:
             break
-        next_cursor = newest + MARK_INTERVAL_MS
-        if next_cursor <= cursor:
-            raise ValueError("mark-price pagination made no forward progress")
-        cursor = next_cursor
+        next_end = oldest - MARK_INTERVAL_MS
+        if next_end >= cursor_end:
+            raise ValueError("mark-price pagination made no backward progress")
+        cursor_end = next_end
     else:
         raise ValueError("mark-price pagination safety limit reached")
+    if not mark_by_time or min(mark_by_time) > mark_start:
+        raise ValueError("mark-price history does not cover the requested start cursor")
 
     normalized = []
     unmatched = []
