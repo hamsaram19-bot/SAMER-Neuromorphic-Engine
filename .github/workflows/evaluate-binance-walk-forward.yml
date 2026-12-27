@@ -16,6 +16,9 @@ on:
       - "samer/neuromorphic/multi_timeframe.py"
       - "samer/neuromorphic/candle_evidence.py"
       - "samer/neuromorphic/candle_replay.py"
+      - "samer/neuromorphic/trade_flow.py"
+      - "samer/exchange/toobit_ws.py"
+      - "tests/test_multi_timeframe_trade_flow.py"
       - ".github/workflows/evaluate-binance-walk-forward.yml"
   workflow_dispatch:
 
