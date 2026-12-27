@@ -1,7 +1,7 @@
-"""Bounded public-only Toobit USDT-M trade WebSocket schema probe.
+"""Bounded public-only Toobit USDT-M trade WebSocket/REST side probe.
 
 No credentials, account streams, order methods, or order submission are used.
-The artifact contains aggregate schema diagnostics only, not raw trade prints.
+Only aggregate diagnostics are written; raw trade prints are never persisted.
 """
 from __future__ import annotations
 
@@ -9,8 +9,9 @@ import argparse
 import asyncio
 import json
 import time
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 
 from samer.exchange.toobit import ToobitReadOnlyClient
@@ -20,14 +21,15 @@ from samer.exchange.toobit_ws import WS_URL, parse_toobit_trade_message
 async def probe(duration_seconds: int) -> dict:
     from websockets.asyncio.client import connect
 
-    contracts = ToobitReadOnlyClient(timeout=8).eligible_contracts()
+    client = ToobitReadOnlyClient(timeout=8)
+    contracts = client.eligible_contracts()
     symbols = {
         asset: contracts[asset]["symbol"]
         for asset in ("BTC", "ETH", "SOL", "TRX", "XAU")
         if asset in contracts and contracts[asset].get("symbol")
     }
     result = {
-        "source": "Toobit USDT-M public trade WebSocket",
+        "source": "Toobit USDT-M public trade WebSocket and recent-trades REST",
         "endpoint": WS_URL,
         "started_at": datetime.now(timezone.utc).isoformat(),
         "duration_limit_seconds": duration_seconds,
@@ -36,6 +38,7 @@ async def probe(duration_seconds: int) -> dict:
         "frames": 0,
         "trades": 0,
         "per_symbol": {},
+        "side_semantics_crosscheck": {},
         "errors": [],
         "raw_trade_payloads_saved": False,
         "credentials_used": False,
@@ -45,7 +48,31 @@ async def probe(duration_seconds: int) -> dict:
         result["status"] = "no_eligible_contracts"
         return result
 
+    # REST documents ibm as isBuyerMaker. Preserve it as a separate reference
+    # and correlate exact (timestamp, price, quantity) tuples with WS trades.
+    rest_reference: dict[str, dict[tuple[int, Decimal, Decimal], list[bool]]] = {}
     counts = {asset: Counter() for asset in symbols}
+    for asset in symbols:
+        try:
+            rows = client.recent_trades(asset, limit=60)
+            reference: dict[tuple[int, Decimal, Decimal], list[bool]] = defaultdict(list)
+            for row in rows:
+                try:
+                    key = (
+                        int(row["t"]), Decimal(str(row["p"])), Decimal(str(row["q"])),
+                    )
+                    if (key[0] >= 0 and key[1].is_finite() and key[1] > 0
+                            and key[2].is_finite() and key[2] > 0):
+                        reference[key].append(row["ibm"])
+                except (ValueError, TypeError, ArithmeticError):
+                    counts[asset]["rest_invalid_rows"] += 1
+            rest_reference[asset] = reference
+            counts[asset]["rest_reference_rows"] = len(rows)
+        except Exception as exc:
+            rest_reference[asset] = {}
+            counts[asset]["rest_reference_error"] += 1
+            result["errors"].append(f"rest_{asset}:{type(exc).__name__}")
+
     timestamps: list[int] = []
     deadline = time.monotonic() + duration_seconds
     try:
@@ -99,6 +126,19 @@ async def probe(duration_seconds: int) -> dict:
                     counts[asset]["parsed"] += 1
                     timestamps.append(trade.timestamp_ms)
                     result["trades"] += 1
+
+                    key = (trade.timestamp_ms, trade.price, trade.quantity)
+                    candidates = rest_reference[asset].get(key, [])
+                    if candidates:
+                        ibm = candidates.pop()
+                        ws_m_true = trade.trade_side == "buy"
+                        counts[asset]["rest_ws_exact_matches"] += 1
+                        if ws_m_true == ibm:
+                            counts[asset]["ws_m_matches_rest_ibm"] += 1
+                        else:
+                            counts[asset]["ws_m_opposes_rest_ibm"] += 1
+                    else:
+                        counts[asset]["rest_ws_unmatched"] += 1
         result["status"] = "received_valid_trade_frames" if result["trades"] else "connected_no_trades"
     except Exception as exc:
         result["status"] = "connection_or_exchange_error"
@@ -106,6 +146,23 @@ async def probe(duration_seconds: int) -> dict:
 
     result["per_symbol"] = {
         asset: dict(counter) for asset, counter in counts.items()
+    }
+    matched_same = sum(c["ws_m_matches_rest_ibm"] for c in counts.values())
+    matched_opposite = sum(c["ws_m_opposes_rest_ibm"] for c in counts.values())
+    result["side_semantics_crosscheck"] = {
+        "rest_reference_field": "ibm (documented isBuyerMaker)",
+        "websocket_field": "m (documented true=buy, false=sell)",
+        "exact_matches": matched_same + matched_opposite,
+        "ws_m_true_equals_rest_ibm_true": matched_same,
+        "ws_m_true_equals_rest_ibm_false": matched_opposite,
+        "interpretation": (
+            "ws_m_tracks_buyer_maker_flag_in_observed_matches"
+            if matched_same > 0 and matched_opposite == 0 else
+            "ws_m_tracks_buyer_taker_direction_in_observed_matches"
+            if matched_opposite > 0 and matched_same == 0 else
+            "inconclusive_or_mixed_mapping"
+        ),
+        "authoritative_semantics_still_require_exchange_confirmation": True,
     }
     if timestamps:
         result["first_trade_timestamp_ms"] = min(timestamps)
