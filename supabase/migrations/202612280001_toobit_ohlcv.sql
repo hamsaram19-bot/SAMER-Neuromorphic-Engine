@@ -26,6 +26,9 @@ create index if not exists toobit_ohlcv_asset_time_idx
 
 alter table public.toobit_ohlcv enable row level security;
 
+-- The collector uses the server-side service_role only. Remove default client grants.
+revoke all on table public.toobit_ohlcv from anon, authenticated;
+
 -- Writes are made by the GitHub Actions service-role secret. No anonymous
 -- read/write policy is created; service_role bypasses RLS by design.
 grant select, insert, update on public.toobit_ohlcv to service_role;
