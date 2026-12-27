@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Collect six months of public USDⓈ-M 15m candles
-        run: python scripts/collect_binance_historical_dataset.py --months 6 --interval 15m --output artifacts/binance_historical | tee artifacts/binance-collection-console.json
+        run: python scripts/collect_binance_historical_dataset.py --months 6 --interval 15m --output artifacts/binance_historical
       - name: Upload independent Binance dataset
         if: always()
         uses: actions/upload-artifact@v4
