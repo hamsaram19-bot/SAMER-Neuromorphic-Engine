@@ -2,7 +2,7 @@
 
 A compact, safety-first trading system for **Toobit USDT-M Futures**, designed from a clean slate.
 
-> **Current status: read-only market-data foundation complete; Phase 4 shadow inference is under construction.** The repository includes validated runtime/state foundations, Toobit read-only REST/WebSocket connectivity, feed health/reconnect controls, snapshot order-book storage, and read-only liquidity metrics. Deterministic market features, regime labels, and bounded evidence traces are being added in shadow-only form. Live order submission is not implemented or enabled.
+> **Current status: Phase 4 shadow evaluation foundation implemented; acceptance remains open pending real historical data and calibration.** The repository includes validated runtime/state foundations, Toobit read-only REST/WebSocket connectivity, feed health/reconnect controls, snapshot order-book storage, deterministic market features, specialist evidence fusion, prefix-safe replay, and chronological walk-forward reporting. No real-market profitability claim is made. Live order submission is not implemented or enabled.
 
 ## Mission
 
