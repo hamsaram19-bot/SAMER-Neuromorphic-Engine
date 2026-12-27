@@ -16,7 +16,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from samer.exchange.toobit import ToobitAPIError, ToobitReadOnlyClient
 
 ASSETS = ("BTC", "ETH", "SOL", "TRX", "XAU")
-MARK_INTERVAL = "8h"
+MARK_INTERVAL = "1h"
+MARK_INTERVAL_MS = 60 * 60 * 1000
 
 
 def utc_now() -> str:
@@ -81,21 +82,46 @@ def collect_asset(client: ToobitReadOnlyClient, asset: str, start_ms: int,
     if not records:
         raise ValueError(f"no Toobit funding settlements returned for {asset} in requested range")
 
-    mark_rows = client.mark_price_klines(
-        asset, MARK_INTERVAL, from_time=start_ms - 8 * 60 * 60 * 1000,
-        to_time=end_ms, limit=2000,
-    )
+    mark_start = (start_ms // MARK_INTERVAL_MS) * MARK_INTERVAL_MS
+    mark_end = (end_ms // MARK_INTERVAL_MS) * MARK_INTERVAL_MS
     mark_by_time = {}
-    for row in mark_rows:
-        if row.get("symbol") != symbol:
-            raise ValueError("mark-price row symbol mismatch")
-        timestamp = int(row["time"])
-        mark_open = decimal_value(row["open"], "mark-price open")
-        if mark_open <= 0:
-            raise ValueError("mark price must be positive")
-        if timestamp in mark_by_time:
-            raise ValueError("duplicate mark-price candle timestamp")
-        mark_by_time[timestamp] = mark_open
+    cursor = mark_start
+    for _ in range(10):
+        mark_rows = client.mark_price_klines(
+            asset, MARK_INTERVAL, from_time=cursor, to_time=mark_end, limit=2000,
+        )
+        if not mark_rows:
+            break
+        page_times = []
+        for row in mark_rows:
+            if row.get("symbol") != symbol:
+                raise ValueError("mark-price row symbol mismatch")
+            timestamp = int(row["time"])
+            if timestamp < cursor or timestamp > mark_end:
+                continue
+            if timestamp % MARK_INTERVAL_MS:
+                raise ValueError("mark-price timestamp is not aligned to the requested 1h interval")
+            mark_open = decimal_value(row["open"], "mark-price open")
+            if mark_open <= 0:
+                raise ValueError("mark price must be positive")
+            if timestamp in mark_by_time:
+                raise ValueError("duplicate mark-price candle timestamp")
+            mark_by_time[timestamp] = mark_open
+            page_times.append(timestamp)
+        if not page_times:
+            raise ValueError("mark-price pagination returned no rows within the requested cursor")
+        oldest = min(page_times)
+        newest = max(page_times)
+        if oldest != cursor:
+            raise ValueError("mark-price history does not cover the requested start cursor")
+        if newest >= mark_end:
+            break
+        next_cursor = newest + MARK_INTERVAL_MS
+        if next_cursor <= cursor:
+            raise ValueError("mark-price pagination made no forward progress")
+        cursor = next_cursor
+    else:
+        raise ValueError("mark-price pagination safety limit reached")
 
     normalized = []
     unmatched = []
