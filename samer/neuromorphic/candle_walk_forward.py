@@ -37,12 +37,15 @@ def evaluate_candle_walk_forward(
     regime_trades: dict[str, list[_Trade]] = {}
     regime_observations: dict[str, int] = {}
     folds: list[WalkForwardFold] = []
+    # Replay is causal: each record consumes only its current and prior candles.
+    # A single pass is therefore equivalent to replaying every expanding prefix,
+    # while avoiding quadratic work across many folds and cost scenarios.
+    records = replay_candles_shadow(events, config=config.replay)
     test_start = config.warmup_bars
     fold_index = 0
 
     while test_start < len(events) - 1:
         test_end = min(test_start + config.test_window_bars, len(events) - 1)
-        records = replay_candles_shadow(events[:test_end + 1], config=config.replay)
         fold_trades: list[_Trade] = []
         for index in range(test_start, test_end):
             record = records[index]
