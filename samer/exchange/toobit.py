@@ -168,6 +168,15 @@ class ToobitReadOnlyClient:
             raise ValueError("asset is not in the configured allowlist")
         contract = self.eligible_contracts().get(asset)
         symbol = contract.get("index") if contract else None
+        quote = contract.get("quoteAsset") if contract else None
+        underlying = contract.get("underlying") if contract else None
+        # The public index-kline API documents pair symbols such as BTCUSDT.
+        # Some live exchangeInfo responses expose only the underlying in index;
+        # derive the pair from the verified underlying and quote assets in that case.
+        if symbol and quote and not symbol.endswith(quote):
+            symbol = None
+        if not symbol and underlying and quote:
+            symbol = f"{underlying}{quote}"
         if not symbol:
             raise ToobitAPIError(f"No verified index symbol found for {asset}")
         return self._historical_price_klines(
