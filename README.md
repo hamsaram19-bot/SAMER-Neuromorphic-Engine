@@ -1,0 +1,49 @@
+# SAMER Neuromorphic Engine
+
+A compact, safety-first trading system for **Toobit USDT-M Futures**, designed from a clean slate.
+
+> **Current status: Phase 1 — architecture and contracts.** This repository currently contains design documentation only. No live trading code, exchange credentials, deployed service, or automated order execution is present.
+
+## Mission
+
+Build an event-driven, neuromorphic-inspired decision engine that observes a strictly limited market universe, evaluates evidence, manages bounded internal learning state, and submits an order only when exchange constraints and independent risk/protection gates all pass.
+
+The system is not intended to imitate biological intelligence literally or require neuromorphic hardware. “Neuromorphic” describes its event-driven state, decaying evidence traces, adaptive weights, and bounded feedback dynamics.
+
+## Hard scope
+
+- Venue: Toobit USDT-M Futures only.
+- Allowed asset families: **BTC, ETH, SOL, XAU, TRX**. Exact contract symbols must be discovered and verified against Toobit's live instrument metadata. An asset family is not permission to invent a symbol; unsupported or ambiguous contracts remain disabled.
+- Runtime budget: total service memory must remain below **500 MiB**, including dependencies and runtime overhead. The implementation target will be lower and measured in CI/runtime.
+- Runtime state: one compact, versioned `state.json` is the authoritative persistent state. Secrets and credentials never enter it.
+- Credentials: environment variables / deployment secret store only; never source code, committed config, logs, exception text, or state.
+- Execution: live order placement remains disabled until all required implementation, test, account-permission, and operator-approval gates are satisfied.
+
+## Safety invariants
+
+1. **Fail closed.** Missing/stale market data, unknown instrument metadata, API ambiguity, state corruption, clock drift, or failed reconciliation blocks new entries.
+2. **Protection before exposure.** A new position may be opened only if the exchange's verified order path can establish the required stop-loss and take-profit protection as part of the entry transaction. If Toobit cannot guarantee this for a contract/order type, that entry is not allowed. Never assume that a local stop is equivalent to an exchange-hosted stop.
+3. **Risk is independent.** The risk gate has final authority over size and permission to enter. Strategy and learning agents cannot override it.
+4. **No unsafe learning exploration.** Online learning may update bounded shadow parameters, but cannot explore by placing unapproved or oversized live trades.
+5. **Reconcile before acting.** Exchange positions, open orders, conditional orders, fills, and local state must be reconciled before new exposure is considered.
+6. **No hidden fallback.** No paper-to-live fallback, no silent symbol substitution, and no retry that can duplicate an order without idempotency/reconciliation.
+7. **Kill switch wins.** A global stop blocks all new entries; position protection and emergency management continue where safely possible.
+
+## Architecture and implementation plan
+
+- [Architecture](docs/ARCHITECTURE.md) — components, event flow, deployment boundaries.
+- [Safety and risk contract](docs/SAFETY.md) — non-negotiable execution and risk rules.
+- [State contract](docs/STATE_SCHEMA.md) — compact `state.json` format and recovery rules.
+- [Roadmap and acceptance gates](docs/ROADMAP.md) — phase-by-phase build and verification plan.
+
+## Development principles
+
+- Python implementation is the initial default, using the standard library wherever practical; add a dependency only with a documented need, size impact, maintenance status, and security review.
+- Keep exchange I/O, strategy, risk, execution, persistence, and reporting independently testable.
+- Use deterministic unit tests, recorded market-data fixtures, simulated exchange adapters, and fault-injection tests before any live order test.
+- Never claim an integration is live based only on configuration presence. Verify authenticated read access, instrument metadata, order capabilities, reconciliation, and actual exchange responses separately.
+- No live deployment or order submission is part of Phase 1.
+
+## License and operational note
+
+Trading futures involves substantial risk. This repository is engineering software, not a promise of profitability. Live operation requires explicit operator authorization and ongoing monitoring.
