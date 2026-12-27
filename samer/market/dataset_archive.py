@@ -39,7 +39,8 @@ def _atomic_write(path: Path, payload: bytes) -> None:
 
 def archive_report(
     report: DataQualityReport, destination: str | Path, *, source: str,
-    retrieved_at_ms: int,
+    retrieved_at_ms: int, requested_start_time_ms: int | None = None,
+    requested_end_time_ms: int | None = None,
 ) -> dict[str, object]:
     """Atomically write validated candles and a provenance/checksum manifest.
 
@@ -51,6 +52,12 @@ def archive_report(
         raise ValueError("source provenance is required")
     if retrieved_at_ms < 0:
         raise ValueError("retrieval timestamp must be non-negative")
+    if (requested_start_time_ms is None) != (requested_end_time_ms is None):
+        raise ValueError("both requested range endpoints must be supplied together")
+    if requested_start_time_ms is not None and (
+        requested_start_time_ms < 0 or requested_end_time_ms < requested_start_time_ms
+    ):
+        raise ValueError("invalid requested archive range")
     root = Path(destination)
     data_path = root.with_suffix(".jsonl")
     manifest_path = root.with_suffix(".manifest.json")
@@ -82,6 +89,8 @@ def archive_report(
         "gaps": [list(gap) for gap in report.gaps],
         "sha256": digest,
         "data_file": data_path.name,
+        "requested_start_time_ms": requested_start_time_ms,
+        "requested_end_time_ms": requested_end_time_ms,
     }
     manifest_bytes = (json.dumps(manifest, sort_keys=True, indent=2) + "\\n").encode("utf-8")
     # Write data first; publish manifest last as the commit marker.
