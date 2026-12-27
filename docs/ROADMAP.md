@@ -164,3 +164,6 @@ Acceptance:
 
 
 **Walk-forward evaluation slice:** chronological expanding-prefix replay with contiguous out-of-sample windows; candidate direction at observation t is scored against the next observation's mid-price change. Round-trip cost is explicit caller input and deducted per candidate. Reports include candidate coverage, win rate, gross/net bps, cumulative net bps, drawdown and regime-separated results. This is a one-interval mid-price study, not executable-fill or profitability proof.
+
+
+**Historical data foundation slice:** Added a public Toobit USDT-M kline reader that resolves symbols only from live eligible contract metadata, plus Decimal-based OHLCV validation for allowlisted assets. Duplicate/out-of-order and malformed candles are rejected; gaps are reported, not filled. This establishes ingestion capability only; no real dataset is claimed as collected, and unsupported/delisted instruments fail closed.
