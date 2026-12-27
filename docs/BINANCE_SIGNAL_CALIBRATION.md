@@ -1,0 +1,46 @@
+# Binance OHLCV Signal Calibration
+
+## Research-only scope
+
+This phase changes only the shadow OHLCV signal path. It does not change order routing, account access, Toobit adapters, live execution permissions, or persistent trading state. The accepted Binance Vision six-month 15m archive is the only input; results are not Toobit performance.
+
+## Signal correction
+
+The prior candle experiment treated the volatility specialist's negative value as a directional vote. That mechanically biased the fused score downward regardless of whether momentum was positive or negative. In this OHLCV-only path, volatility is now a risk modifier that reduces trend confidence in the high-volatility regime; it no longer casts a bearish vote.
+
+Directional evidence now consists of:
+- **Multi-horizon momentum:** weighted one-, four-, and sixteen-candle close returns, normalized and bounded before fusion.
+- **Volume confirmation:** the current candle's volume is compared with the mean of up to 32 prior candles. It confirms the momentum direction only when volume reaches the configured surge multiple. It is not aggressor-side order flow or order-book liquidity.
+
+No synthetic spread, bid/ask, or depth is introduced. If trend or volume evidence is unavailable, the fusion gate does not manufacture a candidate.
+
+## Calibration protocol
+
+- One shared parameter set is selected across BTC, ETH, SOL, TRX, and XAU; no per-symbol parameter fitting.
+- The first 70% of each chronological series is used for parameter selection.
+- The final 30% remains locked until the shared configuration is selected.
+- A predeclared 36-configuration grid explores high-volatility threshold, candidate score threshold, minimum confidence, and volume-surge ratio. The baseline configuration is included.
+- Selection maximizes median per-asset average net bps at a declared 10 bps round-trip cost.
+- Acceptance requires positive median validation net expectancy, at least four of five assets positive, and at least 1% candidate coverage for every asset.
+- The selected configuration and unchanged baseline are both evaluated on the locked final 30%, at 5, 10, and 20 bps round-trip cost assumptions.
+
+The final 30% is never used to select parameters. A failed validation gate is a no-go regardless of holdout results. A positive validation result is not sufficient by itself; the holdout must also be assessed independently.
+
+## Limitations
+
+- One next-15m close-to-close holding interval; not executable fills.
+- No Toobit data, order book, spread, slippage, latency, actual commissions, funding, leverage, stops, take-profits, portfolio aggregation, or position sizing.
+- Volume is candle volume, not buyer/seller aggressor flow.
+- The model is a deterministic heuristic, not a trained neural or neuromorphic network.
+- A passing historical study would still require further independent periods, realistic execution-cost modeling, paper execution, and explicit later approval before any live capability.
+- The workflow always reports `live_execution_permitted=false`; it does not edit production settings.
+
+## Reproduction
+
+```bash
+python scripts/calibrate_binance_signal.py \
+  --data-dir artifacts/binance_vision_historical \
+  --output artifacts/binance_signal_calibration
+```
+
+The report is written to `signal-calibration-report.json`.
