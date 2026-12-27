@@ -1,5 +1,6 @@
 """Optional Toobit USDT-M public market WebSocket stream."""
 from __future__ import annotations
+import asyncio
 import json
 import time
 from typing import AsyncIterator
@@ -16,15 +17,12 @@ async def stream_market(symbols: list[str], topic: str = "realtimes") -> AsyncIt
     async with connect(WS_URL, ping_interval=None, close_timeout=5, max_size=2**20) as ws:
         await ws.send(json.dumps({"symbol": ",".join(symbols), "topic": topic,
                                   "event": "sub", "params": {"binary": "false"}}))
-        last_ping = time.monotonic()
         while True:
-            if time.monotonic() - last_ping >= 30:
-                await ws.send(json.dumps({"ping": int(time.time() * 1000)}))
-                last_ping = time.monotonic()
             try:
-                raw = await __import__("asyncio").wait_for(ws.recv(), timeout=35)
+                raw = await asyncio.wait_for(ws.recv(), timeout=25)
             except TimeoutError:
-                raise ConnectionError("Toobit WebSocket heartbeat/data timeout")
+                await ws.send(json.dumps({"ping": int(time.time() * 1000)}))
+                continue
             if isinstance(raw, bytes):
                 raise ValueError("Unexpected binary WebSocket frame; refusing undecoded market data")
             message = json.loads(raw)
