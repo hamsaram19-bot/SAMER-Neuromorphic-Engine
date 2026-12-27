@@ -1,0 +1,26 @@
+name: probe-toobit-historical-price-series
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/probe-historical-price-series.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Probe oldest requested 15m window
+        run: python scripts/probe_historical_price_series.py | tee historical-price-probe.json
+      - name: Upload probe report
+        uses: actions/upload-artifact@v4
+        with:
+          name: toobit-historical-price-series-probe
+          path: historical-price-probe.json
+          retention-days: 30
