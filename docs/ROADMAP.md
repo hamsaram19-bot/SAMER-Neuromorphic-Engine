@@ -187,3 +187,7 @@ Acceptance:
 
 
 **Accepted separate Binance Vision research dataset (2026-12-27):** The corrected six-calendar-month UTC window ran from 2026-06-26 23:45 UTC through 2026-12-26 23:45 UTC. BTCUSDT, ETHUSDT, SOLUSDT, TRXUSDT, and XAUUSDT each contain 17,569 validated 15m candles (100% requested coverage), zero internal gaps, zero missing daily archive files, and zero archive download/checksum errors. All 184 daily ZIPs per asset passed their published SHA-256 checksum; normalized JSONL hashes were independently recomputed from the downloaded artifact and matched each manifest. Total: 87,845 candles across 920 daily archives. Artifact: `binance-vision-usdm-15m-6mo`, GitHub Actions run 9. This dataset is accepted for separately labeled Binance research only; it is not Toobit data and provides no evidence of Toobit execution quality or live instrument status.
+
+
+
+**Separate Binance OHLCV walk-forward implementation (2026-12-28):** Added a manifest/hash/coverage-gated loader for the accepted Binance Vision dataset, a dedicated OHLCV-only neuromorphic replay path, a one-next-15m-close walk-forward evaluator, and a five-asset runner. No synthetic order book is created: liquidity evidence remains zero-confidence and fusion relies on trend/volatility channels. The runner reports independent per-asset results under explicit 0/5/10/20 bps round-trip cost sensitivity assumptions. The evaluation is research-only, excludes actual fills/spread/slippage/funding/fees/portfolio simulation, and cannot establish Toobit performance. CI and a real-data run are pending.
