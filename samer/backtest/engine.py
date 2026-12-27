@@ -214,9 +214,8 @@ def run_historical_backtest(
             raise ValueError("funding event symbol/time must match and align to 15m boundary")
         if not event.rate.is_finite() or not event.mark_price.is_finite() or event.mark_price <= 0:
             raise ValueError("funding rate and mark price must be finite; mark price positive")
-    if any(a.timestamp_ms == b.timestamp_ms for a, b in zip(funding, funding[1:])):
-        raise ValueError("duplicate funding event timestamp")
-
+    # Toobit can publish a regular settlement and a special-dividend funding
+    # record at the same timestamp; preserve and apply both records.
     records = replay_candles_shadow(data, config=config.replay)
     cash = config.initial_equity
     position: _Position | None = None
@@ -242,8 +241,12 @@ def run_historical_backtest(
         if position is None and pending_side is not None and i < len(data):
             entry = _adverse_fill(candle.open, pending_side, entry=True, adverse_bps=adverse_bps)
             risk_cash = cash * config.risk_per_trade_pct / D("100")
-            stop_distance = entry * config.stop_loss_pct / D("100")
-            qty_by_risk = risk_cash / stop_distance
+            stop = entry * (D("1") - D(pending_side) * config.stop_loss_pct / D("100"))
+            stop_exit_fill = _adverse_fill(stop, pending_side, entry=False, adverse_bps=adverse_bps)
+            stop_loss_per_unit = abs(entry - stop_exit_fill)
+            round_trip_fee_per_unit = (entry + stop_exit_fill) * config.fee_bps_per_side / BPS
+            risk_per_unit = stop_loss_per_unit + round_trip_fee_per_unit
+            qty_by_risk = risk_cash / risk_per_unit
             qty_by_leverage = cash * config.max_leverage / entry
             qty = min(qty_by_risk, qty_by_leverage)
             if qty > 0 and cash > 0:
@@ -251,7 +254,6 @@ def run_historical_backtest(
                     exposure_limited += 1
                 notional = qty * entry
                 entry_fee = notional * config.fee_bps_per_side / BPS
-                stop = entry * (D("1") - D(pending_side) * config.stop_loss_pct / D("100"))
                 target = entry * (D("1") + D(pending_side) * config.take_profit_pct / D("100"))
                 cash -= entry_fee
                 position = _Position(pending_side, i, candle.open_time_ms, entry, qty,
