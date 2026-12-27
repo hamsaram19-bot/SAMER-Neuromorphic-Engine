@@ -136,3 +136,18 @@ The successful public collector run (2026-12-27) produced exact-timestamp 1h mar
 - No missing mark-price matches, no credentials and no order submissions.
 
 The companion six-month 15m kline request still returned only 3,499 recent contiguous candles per asset (19.9157% coverage, zero internal gaps), from 2026-11-21 11:15 UTC through 2026-12-27 21:45 UTC. Therefore the engine ran a Toobit recent-window diagnostic using actual Toobit candles and funding cashflows, but its validation gate rejected every asset because the six-month history was incomplete. See docs/HISTORICAL_BACKTEST_VALIDATION.md for trade-level metrics and reasons.
+
+
+## Incremental archive and exchange-rule-aware backtesting
+
+For persistent collection, run:
+
+```bash
+python scripts/update_toobit_incremental_archive.py --archive-dir /data/toobit --interval 15m
+```
+
+Mount `/data/toobit` to a durable volume and schedule the command at least once per 15-minute candle. The first run bootstraps the latest 900 closed candles; each later run appends the next closed bars. Every archive generation is immutable and SHA-256-addressed; the manifest is committed last. If the service is offline long enough to miss more than 1,000 candles, or Toobit returns a gap, the updater fails closed and requires a separate recovery process. Do not run this against ephemeral CI storage and assume it is persistent.
+
+The validation workflow also snapshots public `exchangeInfo` contract filters and supplies the hash-verified snapshot to the simulator. The simulator rounds underlying quantity to the exchange LOT_SIZE step and contract precision, applies the contract multiplier, and rejects quantities below the current minimum or above the current maximum. Both underlying and contract quantities are recorded in each trade. The snapshot is current, not a reconstruction of past filter changes. `MIN_NOTIONAL` is recorded but not enforced for quantity-based orders because Toobit documents it for `valueQuantity` orders.
+
+This does not yet model Toobit liquidation thresholds, maintenance-margin tier transitions, mark-price-triggered stop execution, order-book depth/queue, partial fills, latency or cross-symbol shared margin. No live order path was introduced.
