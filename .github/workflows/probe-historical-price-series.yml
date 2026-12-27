@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - .github/workflows/probe-historical-price-series.yml
+      - scripts/probe_historical_price_series.py
+      - samer/exchange/toobit.py
   workflow_dispatch:
 permissions:
   contents: read
