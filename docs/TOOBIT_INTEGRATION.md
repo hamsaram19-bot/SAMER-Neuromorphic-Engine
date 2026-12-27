@@ -95,15 +95,19 @@ The GitHub Actions workflow `.github/workflows/toobit-public-trade-probe.yml` ru
 
 A bounded 25-second read-only probe ran from GitHub Actions against the documented USDT-M public endpoint `wss://stream.toobit.com/quote/ws/v1`. Public `exchangeInfo` resolved all five allowlisted contracts and the subscription received 149 valid trade-topic frames containing 467 parsed trade prints. No parser errors or unexpected-symbol frames were recorded. No credentials were used, no raw trade payloads were retained, and no orders were submitted.
 
-| Contract | Parsed prints | `m=true` documented buy | `m=false` documented sell |
-|---|---:|---:|---:|
-| BTC-SWAP-USDT | 152 | 70 | 82 |
-| ETH-SWAP-USDT | 104 | 59 | 45 |
-| SOL-SWAP-USDT | 82 | 44 | 38 |
-| TRX-SWAP-USDT | 61 | 29 | 32 |
-| XAU-SWAP-USDT | 68 | 40 | 28 |
-| **Total** | **467** | **242** | **225** |
+The initial parser treated `m=true` as buy and `m=false` as sell according to the WebSocket page's inline description. A subsequent cross-check against the public REST `GET /quote/v1/trades` endpoint (which documents `ibm` as `isBuyerMaker`) identified a more precise interpretation. Across five contracts, 272 exact matches on timestamp, price and quantity were compared: all 272 had WebSocket `m == REST ibm`, with zero opposite matches. The implementation therefore now preserves `m` as `buyer_is_maker`; inferred taker/aggressor side is the inverse. Because the WebSocket page's prose/sample annotation is inconsistent, this is recorded as a strong live observation, not a substitute for written confirmation from Toobit.
 
-Observed exchange trade timestamps ranged from 2026-12-27 21:38:16.697 UTC to 21:42:04.734 UTC. The first timestamp predates the probe start because the subscription includes an initial recent-trades batch. This short observation confirms the public transport, current symbol mapping, payload field types, and parser compatibility for the observed sample only. It is not a continuous capture, a complete historical dataset, a proof of aggressor-side semantics, or a profitability/execution test.
+| Contract | WS prints in first probe | Buyer-is-maker true | Buyer-is-maker false | REST/WS exact matches | Same mapping |
+|---|---:|---:|---:|---:|---:|
+| BTC-SWAP-USDT | 152 | 70 | 82 | 50 | 50 |
+| ETH-SWAP-USDT | 104 | 59 | 45 | 55 | 55 |
+| SOL-SWAP-USDT | 82 | 44 | 38 | 57 | 57 |
+| TRX-SWAP-USDT | 61 | 29 | 32 | 50 | 50 |
+| XAU-SWAP-USDT | 68 | 40 | 28 | 60 | 60 |
+| **Total** | **467** | **242** | **225** | **272** | **272** |
 
-Artifact: GitHub Actions run `52175686476`, artifact `toobit-public-trade-probe` (7-day retention). Unit CI passed 130 tests and `deploy.py` reported `SAFE_BOOTSTRAP`, with live execution not permitted. The separate six-month Binance OHLCV walk-forward also completed successfully; its negative net results remain unchanged and the multi-timeframe model is not approved for promotion.
+In the first probe's corrected interpretation, the inferred taker-side counts are the inverse: taker sells equal buyer-is-maker true (242), and taker buys equal buyer-is-maker false (225). The second probe collected 448 WS prints over 144 frames while performing the REST cross-check; 272 exact overlapping trades were available for the side-semantics comparison. The first probe timestamps ranged from 2026-12-27 21:38:16.697 UTC to 21:42:04.734 UTC. The second probe's timestamp range was 2026-12-27 21:39:50.079 UTC to 21:43:46.143 UTC.
+
+The parser and trade-flow aggregation now represent maker side explicitly and derive taker side as its inverse. This specialist remains isolated from candle replay, signal fusion and execution. Short-window REST/WS agreement does not establish a continuous complete history, exchange-wide guarantees, execution quality or profitability.
+
+Artifacts: GitHub Actions runs `52175686476` (initial schema probe) and `52175885782` (REST/WS side cross-check), each retained for 7 days. Unit CI passed 130 tests and `deploy.py` reported `SAFE_BOOTSTRAP`, with live execution not permitted. The separate six-month Binance OHLCV walk-forward also completed successfully; its negative net results remain unchanged and the multi-timeframe model is not approved for promotion.
