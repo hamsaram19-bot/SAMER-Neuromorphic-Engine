@@ -16,8 +16,13 @@ class TradePrint:
     timestamp_ms: int
     price: Decimal
     quantity: Decimal
-    trade_side: str
+    buyer_is_maker: bool
     exchange_reference: str | None = None
+
+    @property
+    def taker_side(self) -> str:
+        """The taker is opposite the maker in a matched maker/taker trade."""
+        return "sell" if self.buyer_is_maker else "buy"
 
 
 @dataclass(frozen=True)
@@ -57,13 +62,12 @@ def aggregate_trade_flow(
                 or not item.quantity.is_finite() or item.quantity <= 0):
             raise ValueError("trade price and quantity must be finite and positive")
         notional = item.price * item.quantity
-        side = item.trade_side.lower()
-        if side == "buy":
+        if type(item.buyer_is_maker) is not bool:
+            raise ValueError("buyer_is_maker must be a boolean")
+        if item.taker_side == "buy":
             buy += notional
-        elif side == "sell":
-            sell += notional
         else:
-            raise ValueError("trade_side must be documented buy or sell")
+            sell += notional
     total = buy + sell
     if total <= 0:
         raise ValueError("trade-flow notional must be positive")
@@ -88,5 +92,5 @@ def build_trade_flow_evidence(
     return SpecialistEvidence(
         "trade_side_flow", value, confidence, observed_at_ms,
         observed_at_ms + ttl_ms,
-        ("toobit_documented_m_buy_true_sell_false", "aggressor_semantics_unverified"),
+        ("ws_m_crosschecked_against_rest_ibm", "taker_side_is_opposite_maker_side"),
     )
