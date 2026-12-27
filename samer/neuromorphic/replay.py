@@ -24,6 +24,7 @@ class ReplayConfig:
     candidate_threshold: Decimal = Decimal("0.25")
     minimum_confidence: Decimal = Decimal("0.5")
     max_spread_bps: Decimal = Decimal("20")
+    volume_surge_ratio: Decimal = Decimal("1.2")
 
 
 @dataclass(frozen=True)
@@ -50,12 +51,14 @@ def replay_shadow(
     if config.history_size <= 0 or config.evidence_ttl_ms <= 0 or config.minimum_channels <= 0:
         raise ValueError("history_size, evidence_ttl_ms and minimum_channels must be positive")
     for value in (config.trend_threshold_bps, config.high_volatility_bps,
-                  config.candidate_threshold, config.minimum_confidence, config.max_spread_bps):
+                  config.candidate_threshold, config.minimum_confidence, config.max_spread_bps,
+                  config.volume_surge_ratio):
         if not value.is_finite():
             raise ValueError("replay thresholds must be finite")
     if (config.trend_threshold_bps < 0 or config.high_volatility_bps < 0
             or not 0 <= config.candidate_threshold <= 1
-            or not 0 <= config.minimum_confidence <= 1 or config.max_spread_bps < 0):
+            or not 0 <= config.minimum_confidence <= 1 or config.max_spread_bps < 0
+            or config.volume_surge_ratio <= 1):
         raise ValueError("replay thresholds are outside allowed bounds")
 
     output: list[ReplayRecord] = []
