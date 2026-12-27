@@ -58,7 +58,7 @@ class FakeFundingClient:
         ]
 
     def mark_price_klines(self, asset, interval, *, from_time, to_time, limit=2000):
-        assert interval == "8h"
+        assert interval == "1h"
         return [{
             "symbol":"BTC-SWAP-USDT","time":self.mark_time,
             "open":"100","high":"101","low":"99","close":"100.5",
@@ -79,7 +79,7 @@ def test_collector_matches_funding_and_mark_price_and_preserves_same_time_record
 
 
 def test_collector_fails_closed_when_exact_mark_price_is_missing(tmp_path):
-    with pytest.raises(ValueError, match="no exact 8h mark-price"):
+    with pytest.raises(ValueError, match="no exact 1h mark-price"):
         collect_asset(
             FakeFundingClient(mark_time=0), "BTC", 0, 2_000_000, tmp_path,
         )
