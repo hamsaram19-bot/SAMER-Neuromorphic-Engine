@@ -55,6 +55,8 @@ def test_trade_flow_aggregates_inferred_taker_side_from_buyer_maker_flag():
     assert evidence.channel == "trade_side_flow"
     assert "taker_side_is_opposite_maker_side" in evidence.reason_codes
     assert evidence.value > 0
+    assert evidence.confidence == 0
+    assert "diagnostic_only_zero_confidence" in evidence.reason_codes
 
 
 def test_trade_flow_fails_closed_for_bad_or_insufficient_data():
