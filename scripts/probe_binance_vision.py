@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from samer.market.binance_vision_archive import ASSETS if False else SYMBOLS, fetch_daily_klines
+from samer.market.binance_vision_archive import SYMBOLS, fetch_daily_klines
 
 today = datetime.now(timezone.utc).date()
 old_day = today - timedelta(days=180)
