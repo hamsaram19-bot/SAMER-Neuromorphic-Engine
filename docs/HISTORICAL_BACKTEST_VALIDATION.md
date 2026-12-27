@@ -55,3 +55,22 @@ The Toobit collector uses public endpoints only and no API credentials. Funding 
 ## Current limitations
 
 The current baseline uses fixed 0.5% stop loss, 1.0% take profit, 0.5% equity risk budget, and 3x leverage cap. These are explicit research parameters, not optimized or recommended trading settings. Position sizing includes modeled stop-exit friction and both-side fees. The engine is not yet a full exchange execution emulator: liquidation/maintenance margin, contract multipliers and quantity step rounding, exchange min-notional rules, maker/taker fee tiers, order-book queue, latency and partial fills are not simulated. Exit timestamps are reported at the close of the 15m exit bar because OHLCV cannot identify the exact intrabar event time.
+
+
+## Observed Toobit validation run — 2026-12-27
+
+A public-only end-to-end run collected 3,499 contiguous Toobit 15m candles per contract from 2026-11-21 11:15 UTC through 2026-12-27 21:45 UTC. Against the requested six-month window this is 19.9157% coverage (14,070 candles missing); the internal recent segment itself had zero gaps. The same run collected and SHA-256-verified 60 days of exact-time funding + 1h mark-price observations: 180 regular settlements each for BTC/ETH/SOL/TRX and 360 for XAU (XAU period 4H). No credentials or orders were used.
+
+The position-level Toobit run used 10,000 USDT initial equity independently per symbol, 0.5% risk budget, 3x leverage cap, 0.5% stop, 1.0% target, and illustrative 2 bps fee + 1 bps spread + 1 bps slippage per side. These execution costs are assumptions, not confirmed account fees or measured fills.
+
+| Asset | Closed trades | Net win rate | Net PnL (USDT) | Return | Profit factor | Max drawdown |
+|---|---:|---:|---:|---:|---:|---:|
+| BTC | 432 | 32.64% | -2,509.09 | -25.09% | 0.788 | 28.17% |
+| ETH | 455 | 35.82% | -1,022.33 | -10.22% | 0.923 | 16.21% |
+| SOL | 443 | 33.41% | -2,170.25 | -21.70% | 0.833 | 24.78% |
+| TRX | 94 | 40.43% | +256.86 | +2.57% | 1.090 | 3.97% |
+| XAU | 116 | 32.76% | -768.31 | -7.68% | 0.802 | 12.69% |
+
+All five symbols were rejected by the validation gate because the six-month market history is incomplete. In addition, TRX's profit factor (1.090) is below the 1.10 threshold. The four other symbols also had negative net PnL and profit factor below 1.0. Positive TRX PnL on this short sample is not sufficient evidence to promote the strategy.
+
+Artifact: GitHub Actions run 52177973710, `toobit-historical-backtest-validation`. It contains the five candle archives, five funding archives and full trade-level report. This is a recent-window diagnostic, not a six-month Toobit backtest and not proof of actual fills.
