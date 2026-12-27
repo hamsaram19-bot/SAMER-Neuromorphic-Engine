@@ -14,6 +14,7 @@ on:
       - "scripts/collect_toobit_funding_history.py"
       - "scripts/run_historical_backtest.py"
       - "tests/test_incremental_toobit_archive.py"
+      - "tests/test_contract_specs.py"
       - "tests/test_historical_backtest.py"
       - "tests/test_toobit_dataset.py"
       - "tests/test_toobit_funding_history.py"
