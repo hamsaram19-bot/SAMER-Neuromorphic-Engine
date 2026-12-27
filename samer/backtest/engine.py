@@ -369,6 +369,8 @@ def run_historical_backtest(
     validation_reasons = []
     if metrics.trades < 30:
         validation_reasons.append("insufficient_trade_sample")
+    if "partial" in source_classification or "unverified" in source_classification:
+        validation_reasons.append("market_history_not_complete_or_source_unverified")
     if metrics.net_pnl <= 0:
         validation_reasons.append("net_pnl_not_positive")
     if metrics.profit_factor is None or metrics.profit_factor < D("1.1"):
