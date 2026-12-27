@@ -8,6 +8,7 @@ from collections.abc import Callable
 from typing import AsyncIterator
 
 from samer.exchange.market_health import FeedHealth, MarketDataHealth
+from samer.exchange.order_book import parse_depth_snapshot
 
 WS_URL = "wss://stream.toobit.com/quote/ws/v1"
 TimestampExtractor = Callable[[dict], int | None]
@@ -89,7 +90,13 @@ async def stream_market_checked(
     selected topic. A sequence gap raises and requires caller-side resync.
     """
     checker = health or MarketDataHealth()
+    awaiting_initial_depth_snapshot = topic == "depth"
     async for message in stream_market(symbols, topic):
+        if awaiting_initial_depth_snapshot:
+            if message.get("f") is not True:
+                raise MarketFeedUnhealthy(FeedHealth(False, True, None, "missing_initial_depth_snapshot"))
+            awaiting_initial_depth_snapshot = False
+            parse_depth_snapshot(message)
         result = validate_market_message(
             message,
             timestamp_extractor=timestamp_extractor,
@@ -109,21 +116,19 @@ async def stream_market_reconnecting(
     health: MarketDataHealth | None = None,
     reconnect_policy=None,
 ) -> AsyncIterator[dict]:
-    """Reconnect timestamped ticker/trade feeds with bounded backoff.
+    """Reconnect timestamped feeds; depth uses full WS snapshots, never diffs.
 
-    Depth is deliberately excluded: a depth stream must be rebuilt from a
-    fresh REST snapshot plus buffered updates, which this adapter does not yet
-    implement. On reconnect, sequence tracking resets; the first fresh update
-    is accepted only after timestamp validation.
+    On each new connection the first depth frame must carry f=true and
+    replaces the prior partial book. The v field is not a unique sequence.
+    Incremental diffDepth is unsupported because no shared REST/WS sequence
+    is documented for gap-free snapshot bridging.
     """
     from samer.exchange.reconnect import ReconnectPolicy, reconnecting_stream
 
-    if topic == "depth":
-        raise ValueError(
-            "Automatic depth reconnect is disabled until REST snapshot resync is implemented"
-        )
-    if topic not in {"realtimes", "trade", "markPrice"}:
+    if topic not in {"realtimes", "trade", "markPrice", "depth"}:
         raise ValueError("Unsupported reconnecting market topic")
+    if topic == "depth" and sequence_extractor is not None:
+        raise ValueError("Toobit depth v is not guaranteed unique; sequence checks are unsupported")
 
     checker = health or MarketDataHealth()
     policy = reconnect_policy or ReconnectPolicy()
