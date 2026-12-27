@@ -88,7 +88,7 @@ def test_toobit_trade_parser_maps_documented_m_flag_without_aggressor_claim():
     )
     assert parsed[0].trade_side == "buy"
     assert parsed[1].trade_side == "sell"
-    assert parsed[0].trade_id == "1001"
+    assert parsed[0].exchange_reference == "1001"
     assert parsed[1].timestamp_ms == 110
 
 
@@ -104,7 +104,7 @@ def test_toobit_trade_parser_rejects_invalid_fields(bad_row):
         )
 
 
-def test_toobit_trade_parser_rejects_wrong_topic_symbol_and_duplicate_ids():
+def test_toobit_trade_parser_rejects_wrong_topic_and_symbol_but_preserves_opaque_v():
     with pytest.raises(ValueError, match="topic"):
         parse_toobit_trade_message({"topic": "realtimes", "symbol": "BTC", "data": []})
     with pytest.raises(ValueError, match="not subscribed"):
@@ -112,8 +112,9 @@ def test_toobit_trade_parser_rejects_wrong_topic_symbol_and_duplicate_ids():
             {"topic": "trade", "symbol": "ETH", "data": []},
             expected_symbols={"BTC"},
         )
-    row = {"v": "1", "t": 1, "p": "1", "q": "1", "m": True}
-    with pytest.raises(ValueError, match="unique"):
-        parse_toobit_trade_message(
-            {"topic": "trade", "symbol": "BTC", "data": [row, row]}
-        )
+    row = {"v": "opaque", "t": 1, "p": "1", "q": "1", "m": True}
+    parsed = parse_toobit_trade_message(
+        {"topic": "trade", "symbol": "BTC", "data": [row, row]}
+    )
+    assert parsed[0].exchange_reference == "opaque"
+    assert parsed[1].exchange_reference == "opaque"
