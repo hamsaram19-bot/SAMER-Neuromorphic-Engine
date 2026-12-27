@@ -195,8 +195,14 @@ def collect_asset(client, db: SupabaseREST, asset: str, server_time_ms: int) -> 
 
     start = previous + step
     if start > last_closed:
-        return {"status": "up_to_date", "asset": asset, "appended_count": 0,
-                "last_open_time_ms": previous}
+        return {
+            "status": "up_to_date",
+            "asset": asset,
+            "appended_count": 0,
+            "last_open_time_ms": previous,
+            "coverage": "exchange_retention_limited" if earliest is not None and earliest > target_start else "requested_window",
+            "historical_gap_candles": max(0, (earliest - target_start) // step) if earliest is not None else 0,
+        }
     expected = (last_closed - start) // step + 1
     if expected > PAGE_LIMIT:
         raise ValueError("incremental catch-up exceeds one safe API page; recover gap manually")
