@@ -46,3 +46,20 @@ python scripts/evaluate_binance_walk_forward.py \
 ```
 
 The runner writes `walk-forward-report.json`. It evaluates BTC, ETH, SOL, TRX, and XAU separately. Do not combine symbols into one continuous series.
+
+
+## Completed run — 2026-12-28
+
+The workflow completed for all five symbols using 17,569 candles each. The 96-bar warmup left 17,472 out-of-sample observations per asset. The report artifact is `binance-walk-forward-report`, from [workflow run #6](https://github.com/hamsaram19-bot/SAMER-Neuromorphic-Engine/actions/runs/52171916343).
+
+| Asset | Candidate rate | Win rate at 0 bps | Average gross / candidate | Average net / candidate at 5 bps |
+|---|---:|---:|---:|---:|
+| BTC | 35.44% | 49.21% | +0.24 bps | -4.76 bps |
+| ETH | 43.65% | 48.49% | +0.38 bps | -4.62 bps |
+| SOL | 49.09% | 48.29% | +0.42 bps | -4.58 bps |
+| TRX | 10.63% | 50.59% | +1.00 bps | -4.00 bps |
+| XAU | 16.81% | 47.70% | -0.36 bps | -5.36 bps |
+
+**Interpretation:** the fixed shadow heuristic has weak gross expectancy in this one-candle study. At the illustrative 5 bps round-trip cost assumption, all five assets have negative average net return per candidate; 10 and 20 bps scenarios are more negative. These cost values are sensitivity assumptions, not verified exchange fee estimates. This run does not support live deployment or a profitability claim.
+
+CI test suite: 118 tests passed; safe bootstrap completed with live execution disabled. The evaluator itself completed successfully and uploaded the report artifact.
