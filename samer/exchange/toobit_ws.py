@@ -99,3 +99,44 @@ async def stream_market_checked(
         if not result.fresh or not result.sequence_ok:
             raise MarketFeedUnhealthy(result)
         yield message
+
+
+async def stream_market_reconnecting(
+    symbols: list[str],
+    timestamp_extractor: TimestampExtractor,
+    topic: str = "realtimes",
+    sequence_extractor: SequenceExtractor | None = None,
+    health: MarketDataHealth | None = None,
+    reconnect_policy=None,
+) -> AsyncIterator[dict]:
+    """Reconnect timestamped ticker/trade feeds with bounded backoff.
+
+    Depth is deliberately excluded: a depth stream must be rebuilt from a
+    fresh REST snapshot plus buffered updates, which this adapter does not yet
+    implement. On reconnect, sequence tracking resets; the first fresh update
+    is accepted only after timestamp validation.
+    """
+    from samer.exchange.reconnect import ReconnectPolicy, reconnecting_stream
+
+    if topic == "depth":
+        raise ValueError(
+            "Automatic depth reconnect is disabled until REST snapshot resync is implemented"
+        )
+    if topic not in {"realtimes", "trade", "markPrice"}:
+        raise ValueError("Unsupported reconnecting market topic")
+
+    checker = health or MarketDataHealth()
+    policy = reconnect_policy or ReconnectPolicy()
+
+    async def factory():
+        checker.reset()
+        return stream_market_checked(
+            symbols=symbols,
+            timestamp_extractor=timestamp_extractor,
+            topic=topic,
+            sequence_extractor=sequence_extractor,
+            health=checker,
+        )
+
+    async for message in reconnecting_stream(factory, policy):
+        yield message
