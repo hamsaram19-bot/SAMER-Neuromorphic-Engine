@@ -91,23 +91,23 @@ A separate Binance cross-venue dataset is a possible research benchmark, not a T
 The GitHub Actions workflow `.github/workflows/toobit-public-trade-probe.yml` runs this bounded probe for relevant pull-request changes and can also be started manually. Its artifact is a short-lived schema/availability diagnostic, not a market-history dataset. A successful connection confirms only that the public transport and observed payloads were reachable during that window; it does not establish historical completeness, aggressor-side semantics, execution quality, or strategy profitability.
 
 
-### Observed public trade-stream probe — 2026-12-27
+### Observed public trade-stream probes — 2026-12-27
 
-A bounded 25-second read-only probe ran from GitHub Actions against the documented USDT-M public endpoint `wss://stream.toobit.com/quote/ws/v1`. Public `exchangeInfo` resolved all five allowlisted contracts and the subscription received 149 valid trade-topic frames containing 467 parsed trade prints. No parser errors or unexpected-symbol frames were recorded. No credentials were used, no raw trade payloads were retained, and no orders were submitted.
+A bounded 25-second read-only probe connected to the public USDT-M endpoint `wss://stream.toobit.com/quote/ws/v1`. Public `exchangeInfo` resolved all five allowlisted contracts. The first probe received 149 valid trade-topic frames and 467 parsed prints. A later parser-validation probe received 159 frames and 477 prints. No parser errors or unexpected-symbol frames were recorded in these successful captures. No credentials were used, no raw exchange frames were retained by the diagnostics probe, and no orders were submitted.
 
-The initial parser treated `m=true` as buy and `m=false` as sell according to the WebSocket page's inline description. A subsequent cross-check against the public REST `GET /quote/v1/trades` endpoint (which documents `ibm` as `isBuyerMaker`) identified a more precise interpretation. Across five contracts, 272 exact matches on timestamp, price and quantity were compared: all 272 had WebSocket `m == REST ibm`, with zero opposite matches. The implementation therefore now preserves `m` as `buyer_is_maker`; inferred taker/aggressor side is the inverse. Because the WebSocket page's prose/sample annotation is inconsistent, this is recorded as a strong live observation, not a substitute for written confirmation from Toobit.
+The initial parser treated `m=true` as buy and `m=false` as sell according to the WebSocket page's inline description. A cross-check against the public REST `GET /quote/v1/trades` endpoint (which documents `ibm` as `isBuyerMaker`) identified a more precise interpretation. Across two independent cross-check probes and five contracts, 547 exact matches on timestamp, price and quantity were compared: all 547 had WebSocket `m == REST ibm`, with zero opposite matches. The implementation therefore preserves `m` as `buyer_is_maker`; inferred taker/aggressor side is the inverse. Because the WebSocket page's prose/sample annotation is inconsistent, this is strong repeated live evidence, not a substitute for written confirmation from Toobit.
 
-| Contract | WS prints in first probe | Buyer-is-maker true | Buyer-is-maker false | REST/WS exact matches | Same mapping |
+| Contract | First-probe prints | Buyer-is-maker true | Buyer-is-maker false | REST/WS exact matches across two probes | Same mapping |
 |---|---:|---:|---:|---:|---:|
-| BTC-SWAP-USDT | 152 | 70 | 82 | 50 | 50 |
-| ETH-SWAP-USDT | 104 | 59 | 45 | 55 | 55 |
-| SOL-SWAP-USDT | 82 | 44 | 38 | 57 | 57 |
-| TRX-SWAP-USDT | 61 | 29 | 32 | 50 | 50 |
-| XAU-SWAP-USDT | 68 | 40 | 28 | 60 | 60 |
-| **Total** | **467** | **242** | **225** | **272** | **272** |
+| BTC-SWAP-USDT | 152 | 70 | 82 | 103 | 103 |
+| ETH-SWAP-USDT | 104 | 59 | 45 | 113 | 113 |
+| SOL-SWAP-USDT | 82 | 44 | 38 | 111 | 111 |
+| TRX-SWAP-USDT | 61 | 29 | 32 | 102 | 102 |
+| XAU-SWAP-USDT | 68 | 40 | 28 | 118 | 118 |
+| **Total** | **467** | **242** | **225** | **547** | **547** |
 
-In the first probe's corrected interpretation, the inferred taker-side counts are the inverse: taker sells equal buyer-is-maker true (242), and taker buys equal buyer-is-maker false (225). The second probe collected 448 WS prints over 144 frames while performing the REST cross-check; 272 exact overlapping trades were available for the side-semantics comparison. The first probe timestamps ranged from 2026-12-27 21:38:16.697 UTC to 21:42:04.734 UTC. The second probe's timestamp range was 2026-12-27 21:39:50.079 UTC to 21:43:46.143 UTC.
+The first probe's corrected inferred taker-side counts are the inverse: taker sells equal buyer-is-maker true (242), and taker buys equal buyer-is-maker false (225). The second cross-check probe received 448 prints and 144 frames, with 272 exact matches. The third probe received 477 prints and 159 frames, with 275 exact matches. The third probe's per-symbol taker-side counts were BTC 82 buy/70 sell, ETH 49/51, SOL 42/43, TRX 33/32, XAU 33/42. These are brief samples, not a strategy signal or representative daily distribution.
 
 The parser and trade-flow aggregation now represent maker side explicitly and derive taker side as its inverse. This specialist remains isolated from candle replay, signal fusion and execution. Short-window REST/WS agreement does not establish a continuous complete history, exchange-wide guarantees, execution quality or profitability.
 
-Artifacts: GitHub Actions runs `52175686476` (initial schema probe) and `52175885782` (REST/WS side cross-check), each retained for 7 days. Unit CI passed 130 tests and `deploy.py` reported `SAFE_BOOTSTRAP`, with live execution not permitted. The separate six-month Binance OHLCV walk-forward also completed successfully; its negative net results remain unchanged and the multi-timeframe model is not approved for promotion.
+Artifacts: GitHub Actions runs `52175686476` (initial schema probe), `52175885782` (first REST/WS side cross-check), and `52176059956` (repeat side cross-check). Each diagnostic artifact is retained for 7 days. Unit CI passed 132 tests on the corrected parser/flow implementation and `deploy.py` reported `SAFE_BOOTSTRAP`, with live execution not permitted. The separate six-month Binance OHLCV walk-forward also completed successfully; its negative net results remain unchanged and the multi-timeframe model is not approved for promotion.
