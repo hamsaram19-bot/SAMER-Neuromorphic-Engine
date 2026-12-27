@@ -55,7 +55,7 @@ def main() -> int:
         "requested_end_time_ms": end_time,
         "assets": {},
     }
-    completed = 0
+    collected_count = 0
     for asset in ASSETS:
         contract = contracts.get(asset)
         if not contract or not contract.get("symbol"):
@@ -72,14 +72,17 @@ def main() -> int:
                 retrieved_at_ms=server_time, page_limit=1000,
             )
             summary["assets"][asset] = {
-                "status": "archived",
+                "status": "complete" if manifest["missing_candle_count"] == 0 else "partial",
                 "symbol": manifest["symbol"],
                 "candles": manifest["candle_count"],
+                "expected_candles": manifest["expected_candle_count"],
+                "missing_candles": manifest["missing_candle_count"],
+                "coverage_ppm": manifest["coverage_ppm"],
                 "gaps": len(manifest["gaps"]),
                 "sha256": manifest["sha256"],
                 "manifest": f"{asset.lower()}_{args.interval}_{args.months}mo.manifest.json",
             }
-            completed += 1
+            collected_count += 1
         except (ToobitAPIError, ValueError, OSError) as exc:
             summary["assets"][asset] = {
                 "status": "failed",
@@ -91,7 +94,7 @@ def main() -> int:
         json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
     print(json.dumps(summary, indent=2, sort_keys=True))
-    return 0 if completed else 1
+    return 0 if collected_count else 1
 
 
 if __name__ == "__main__":
