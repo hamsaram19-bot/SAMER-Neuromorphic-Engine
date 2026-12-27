@@ -8,7 +8,8 @@ from typing import Iterable
 from samer.market.features import MarketFeatures
 from samer.market.historical_data import HistoricalCandle
 from samer.market.regime import RegimeAssessment, classify_regime
-from samer.neuromorphic.evidence import SpecialistEvidence, build_specialist_evidence
+from samer.neuromorphic.evidence import SpecialistEvidence
+from samer.neuromorphic.candle_evidence import build_candle_evidence
 from samer.neuromorphic.fusion import FusionResult, fuse_evidence
 from samer.neuromorphic.phase_gate import GateDecision, evaluate_shadow_gate
 from samer.neuromorphic.replay import ReplayConfig
@@ -30,8 +31,8 @@ def replay_candles_shadow(
 ) -> tuple[CandleReplayRecord, ...]:
     """Replay close-to-close features using only current/prior OHLCV rows.
 
-    No synthetic bid/ask or depth is created. The liquidity specialist therefore
-    has zero confidence; fusion relies on the valid trend and volatility channels.
+    No synthetic bid/ask or depth is created. The directional channels are
+    multi-horizon trend and volume confirmation; volatility is a risk modifier.
     """
     if config.history_size <= 0 or config.evidence_ttl_ms <= 0 or config.minimum_channels <= 0:
         raise ValueError("history_size, evidence_ttl_ms and minimum_channels must be positive")
@@ -39,6 +40,7 @@ def replay_candles_shadow(
     previous_time: int | None = None
     previous_close: Decimal | None = None
     returns: list[Decimal] = []
+    prior_candles: list[HistoricalCandle] = []
     output: list[CandleReplayRecord] = []
 
     for candle in candles:
@@ -75,8 +77,8 @@ def replay_candles_shadow(
             features, trend_threshold_bps=config.trend_threshold_bps,
             high_volatility_bps=config.high_volatility_bps,
         )
-        specialists = build_specialist_evidence(
-            features, regime, ttl_ms=config.evidence_ttl_ms,
+        specialists = build_candle_evidence(
+            candle, prior_candles, features, regime, config=config,
         )
         fusion = fuse_evidence(
             specialists, now_ms=candle.open_time_ms + 900_000,
@@ -92,4 +94,6 @@ def replay_candles_shadow(
         ))
         previous_close = candle.close
         previous_time = candle.open_time_ms
+        prior_candles.append(candle)
+        prior_candles = prior_candles[-32:]
     return tuple(output)
