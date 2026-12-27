@@ -59,11 +59,13 @@ class FakeFundingClient:
 
     def mark_price_klines(self, asset, interval, *, from_time, to_time, limit=2000):
         assert interval == "1h"
-        return [
+        rows = [
             {"symbol":"BTC-SWAP-USDT","time":0,"open":"100","high":"101","low":"99","close":"100.5"},
             {"symbol":"BTC-SWAP-USDT","time":self.mark_time,"open":"100","high":"101","low":"99","close":"100.5"},
-            {"symbol":"BTC-SWAP-USDT","time":7_200_000,"open":"100","high":"101","low":"99","close":"100.5"},
         ]
+        if self.mark_time != 7_200_000:
+            rows.append({"symbol":"BTC-SWAP-USDT","time":7_200_000,"open":"100","high":"101","low":"99","close":"100.5"})
+        return rows
 
 
 def test_collector_matches_funding_and_mark_price_and_preserves_same_time_records(tmp_path):
