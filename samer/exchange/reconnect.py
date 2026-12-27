@@ -48,8 +48,15 @@ async def reconnecting_stream(
     while True:
         try:
             stream = await factory()
-            async for item in stream:
-                yield item
+            try:
+                async for item in stream:
+                    yield item
+            finally:
+                # Closing the outer generator must close the active transport
+                # iterator so its cleanup hooks invalidate cached market data.
+                close_stream = getattr(stream, "aclose", None)
+                if close_stream is not None:
+                    await close_stream()
             raise ConnectionError("Market stream ended unexpectedly")
         except asyncio.CancelledError:
             raise
