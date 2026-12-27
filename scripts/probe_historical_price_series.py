@@ -44,14 +44,18 @@ def main() -> int:
     server_time = client.server_time()
     requested_start = (subtract_calendar_months(server_time, 6) // STEP_MS) * STEP_MS
     requested_end = requested_start + PROBE_DAYS * 24 * 60 * 60 * 1000 - STEP_MS
+    recent_end = (server_time // STEP_MS) * STEP_MS - STEP_MS
+    recent_start = recent_end - PROBE_DAYS * 24 * 60 * 60 * 1000 + STEP_MS
     contracts = client.eligible_contracts()
     report: dict = {
         "source": "Toobit public mark-price and index-price kline endpoints",
         "interval": "15m",
         "probe_days": PROBE_DAYS,
         "server_time_ms": server_time,
-        "requested_start_time_ms": requested_start,
-        "requested_end_time_ms": requested_end,
+        "oldest_requested_start_time_ms": requested_start,
+        "oldest_requested_end_time_ms": requested_end,
+        "recent_requested_start_time_ms": recent_start,
+        "recent_requested_end_time_ms": recent_end,
         "assets": {},
     }
     for asset in ASSETS:
@@ -64,15 +68,19 @@ def main() -> int:
             ("mark_price", client.mark_price_klines, "time"),
             ("index_price", client.index_price_klines, "t"),
         ):
-            try:
-                rows = method(
-                    asset, "15m", from_time=requested_start,
-                    to_time=requested_end, limit=2000,
-                )
-                entry[source] = summarize(rows, field)
-                entry[source]["status"] = "available" if rows else "empty"
-            except (ToobitAPIError, ValueError, KeyError) as exc:
-                entry[source] = {"status": "failed", "reason": str(exc)}
+            for window, start_ms, end_ms in (
+                ("oldest_window", requested_start, requested_end),
+                ("recent_window", recent_start, recent_end),
+            ):
+                try:
+                    rows = method(
+                        asset, "15m", from_time=start_ms,
+                        to_time=end_ms, limit=2000,
+                    )
+                    entry.setdefault(source, {})[window] = summarize(rows, field)
+                    entry[source][window]["status"] = "available" if rows else "empty"
+                except (ToobitAPIError, ValueError, KeyError) as exc:
+                    entry.setdefault(source, {})[window] = {"status": "failed", "reason": str(exc)}
         report["assets"][asset] = entry
     print(json.dumps(report, indent=2, sort_keys=True))
     return 0
