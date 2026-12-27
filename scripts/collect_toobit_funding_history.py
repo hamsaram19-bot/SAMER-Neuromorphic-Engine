@@ -179,7 +179,7 @@ def collect_asset(client: ToobitReadOnlyClient, asset: str, start_ms: int,
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--lookback-days", type=int, default=180)
+    parser.add_argument("--lookback-days", type=int, default=60)
     parser.add_argument("--assets", default=",".join(ASSETS))
     parser.add_argument("--output", type=Path, default=Path("artifacts/toobit_funding_history"))
     args = parser.parse_args()
