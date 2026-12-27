@@ -17,7 +17,7 @@ def test_funding_history_client_uses_public_endpoint_and_verified_symbol(monkeyp
         seen["path"] = path
         seen["params"] = params
         return [{
-            "id": "10", "symbol": "BTC-SWAP-USDT", "settleTime": "900000",
+            "id": "10", "symbol": "BTC-SWAP-USDT", "settleTime": "3600000",
             "settleRate": "0.001", "period": "8H", "fundingType": 0,
         }]
 
@@ -35,7 +35,7 @@ def test_funding_history_client_rejects_mismatched_contract(monkeypatch):
         "BTC": {"symbol": "BTC-SWAP-USDT"},
     })
     monkeypatch.setattr(client, "_get", lambda *args: [{
-        "id": "1", "symbol": "ETH-SWAP-USDT", "settleTime": "900000",
+        "id": "1", "symbol": "ETH-SWAP-USDT", "settleTime": "3600000",
         "settleRate": "0.001", "period": "8H", "fundingType": 0,
     }])
     with pytest.raises(ToobitAPIError, match="mismatched"):
@@ -43,7 +43,7 @@ def test_funding_history_client_rejects_mismatched_contract(monkeypatch):
 
 
 class FakeFundingClient:
-    def __init__(self, *, mark_time=900_000):
+    def __init__(self, *, mark_time=3_600_000):
         self.mark_time = mark_time
 
     def eligible_contracts(self):
@@ -51,23 +51,24 @@ class FakeFundingClient:
 
     def funding_rate_history(self, asset, *, from_id=None, limit=1000):
         return [
-            {"id":"102","symbol":"BTC-SWAP-USDT","settleTime":"900000",
+            {"id":"102","symbol":"BTC-SWAP-USDT","settleTime":"3600000",
              "settleRate":"-0.002","period":"8H","fundingType":1},
-            {"id":"101","symbol":"BTC-SWAP-USDT","settleTime":"900000",
+            {"id":"101","symbol":"BTC-SWAP-USDT","settleTime":"3600000",
              "settleRate":"0.001","period":"8H","fundingType":0},
         ]
 
     def mark_price_klines(self, asset, interval, *, from_time, to_time, limit=2000):
         assert interval == "1h"
-        return [{
-            "symbol":"BTC-SWAP-USDT","time":self.mark_time,
-            "open":"100","high":"101","low":"99","close":"100.5",
-        }]
+        return [
+            {"symbol":"BTC-SWAP-USDT","time":0,"open":"100","high":"101","low":"99","close":"100.5"},
+            {"symbol":"BTC-SWAP-USDT","time":self.mark_time,"open":"100","high":"101","low":"99","close":"100.5"},
+            {"symbol":"BTC-SWAP-USDT","time":7_200_000,"open":"100","high":"101","low":"99","close":"100.5"},
+        ]
 
 
 def test_collector_matches_funding_and_mark_price_and_preserves_same_time_records(tmp_path):
     manifest = collect_asset(
-        FakeFundingClient(), "BTC", 0, 2_000_000, tmp_path,
+        FakeFundingClient(), "BTC", 0, 7_200_000, tmp_path,
     )
     assert manifest["record_count"] == 2
     assert manifest["unique_settlement_count"] == 1
@@ -81,6 +82,6 @@ def test_collector_matches_funding_and_mark_price_and_preserves_same_time_record
 def test_collector_fails_closed_when_exact_mark_price_is_missing(tmp_path):
     with pytest.raises(ValueError, match="no exact 1h mark-price"):
         collect_asset(
-            FakeFundingClient(mark_time=0), "BTC", 0, 2_000_000, tmp_path,
+            FakeFundingClient(mark_time=7_200_000), "BTC", 0, 7_200_000, tmp_path,
         )
     assert not (tmp_path / "btc_funding.jsonl").exists()
