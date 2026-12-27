@@ -19,7 +19,7 @@ def row(ts):
 
 
 def test_collects_pages_and_archives_exact_contract_symbol(tmp_path):
-    source = FakeSource([[row(0), row(60_000)], [row(120_000)]])
+    source = FakeSource([[row(60_000), row(120_000)], [row(0)]])
     manifest = collect_and_archive(
         source, asset="BTC", interval="1m", start_time_ms=0,
         end_time_ms=120_000, destination=tmp_path / "btc", retrieved_at_ms=999,
@@ -32,7 +32,7 @@ def test_collects_pages_and_archives_exact_contract_symbol(tmp_path):
     assert persisted["requested_start_time_ms"] == 0
     assert persisted["requested_end_time_ms"] == 120_000
     assert len(source.calls) == 2
-    assert source.calls[1][2] == 120_000
+    assert source.calls[1][3] == 0
 
 
 def test_empty_range_and_invalid_pagination_fail_closed(tmp_path):
@@ -50,3 +50,13 @@ def test_rejects_source_page_that_does_not_progress(tmp_path):
     with pytest.raises(ValueError):
         collect_and_archive(source, asset="BTC", interval="1m", start_time_ms=0,
             end_time_ms=60_000, destination=tmp_path / "dup", retrieved_at_ms=1, page_limit=2)
+
+
+def test_pagination_rejects_repeated_page_when_end_time_is_ignored(tmp_path):
+    source = FakeSource([[row(0), row(60_000)], [row(0), row(60_000)]])
+    with pytest.raises(ValueError):
+        collect_and_archive(
+            source, asset="BTC", interval="1m", start_time_ms=0,
+            end_time_ms=60_000, destination=tmp_path / "repeat",
+            retrieved_at_ms=1, page_limit=2,
+        )
