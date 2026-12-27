@@ -22,6 +22,8 @@ def test_archive_writes_atomic_jsonl_and_manifest_with_sha256(tmp_path):
     data = (tmp_path / "trades.jsonl").read_bytes()
     parsed = [json.loads(line) for line in data.decode().splitlines()]
     assert manifest["trade_count"] == 2
+    assert manifest["trade_side_signal_eligible"] is False
+    assert "provisional" in manifest["buyer_is_maker_semantics"]
     assert manifest["per_symbol_count"] == {"BTC-SWAP-USDT": 1, "ETH-SWAP-USDT": 1}
     assert manifest["trades_jsonl_sha256"] == hashlib.sha256(data).hexdigest()
     assert parsed[0]["buyer_is_maker"] is True
