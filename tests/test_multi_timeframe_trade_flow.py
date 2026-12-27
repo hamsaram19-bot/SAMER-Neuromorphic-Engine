@@ -41,11 +41,11 @@ def test_multi_timeframe_rejects_future_or_mixed_symbol_input():
 
 def test_trade_flow_aggregates_exchange_reported_side_not_aggressor():
     rows = (
-        TradePrint(100, Decimal("10"), Decimal("2"), "buy", "1"),
-        TradePrint(110, Decimal("10"), Decimal("1"), "sell", "2"),
-        TradePrint(120, Decimal("10"), Decimal("1"), "buy", "3"),
-        TradePrint(130, Decimal("10"), Decimal("1"), "buy", "4"),
-        TradePrint(140, Decimal("10"), Decimal("1"), "sell", "5"),
+        TradePrint(100, Decimal("10"), Decimal("2"), False, "1"),
+        TradePrint(110, Decimal("10"), Decimal("1"), True, "2"),
+        TradePrint(120, Decimal("10"), Decimal("1"), False, "3"),
+        TradePrint(130, Decimal("10"), Decimal("1"), False, "4"),
+        TradePrint(140, Decimal("10"), Decimal("1"), True, "5"),
     )
     window = aggregate_trade_flow(rows, start_ms=100, end_ms=140)
     assert window.buy_notional == Decimal("40")
@@ -53,7 +53,7 @@ def test_trade_flow_aggregates_exchange_reported_side_not_aggressor():
     assert window.signed_imbalance == Decimal("1") / Decimal("3")
     evidence = build_trade_flow_evidence(window, observed_at_ms=140)
     assert evidence.channel == "trade_side_flow"
-    assert "aggressor_semantics_unverified" in evidence.reason_codes
+    assert "taker_side_is_opposite_maker_side" in evidence.reason_codes
     assert evidence.value > 0
 
 
@@ -68,7 +68,7 @@ def test_trade_flow_fails_closed_for_bad_or_insufficient_data():
         )
 
 
-def test_toobit_trade_parser_maps_documented_m_flag_without_aggressor_claim():
+def test_toobit_trade_parser_maps_m_to_buyer_maker_and_inverts_taker_side():
     message = {
         "symbol": "BTC-SWAP-USDT",
         "topic": "trade",
@@ -80,8 +80,10 @@ def test_toobit_trade_parser_maps_documented_m_flag_without_aggressor_claim():
     parsed = parse_toobit_trade_message(
         message, expected_symbols={"BTC-SWAP-USDT"},
     )
-    assert parsed[0].trade_side == "buy"
-    assert parsed[1].trade_side == "sell"
+    assert parsed[0].buyer_is_maker is True
+    assert parsed[0].taker_side == "sell"
+    assert parsed[1].buyer_is_maker is False
+    assert parsed[1].taker_side == "buy"
     assert parsed[0].exchange_reference == "1001"
     assert parsed[1].timestamp_ms == 110
 
