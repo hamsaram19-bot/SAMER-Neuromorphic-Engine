@@ -95,22 +95,13 @@ The GitHub Actions workflow `.github/workflows/toobit-public-trade-probe.yml` ru
 
 A bounded 25-second read-only probe connected to the public USDT-M endpoint `wss://stream.toobit.com/quote/ws/v1`. Public `exchangeInfo` resolved all five allowlisted contracts. The first probe received 149 valid trade-topic frames and 467 parsed prints. A later parser-validation probe received 159 frames and 477 prints. No parser errors or unexpected-symbol frames were recorded in these successful captures. No credentials were used, no raw exchange frames were retained by the diagnostics probe, and no orders were submitted.
 
-The initial parser treated `m=true` as buy and `m=false` as sell according to the WebSocket page's inline description. A cross-check against the public REST `GET /quote/v1/trades` endpoint (which documents `ibm` as `isBuyerMaker`) identified a more precise interpretation. Across two independent cross-check probes and five contracts, 547 exact matches on timestamp, price and quantity were compared: all 547 had WebSocket `m == REST ibm`, with zero opposite matches. The implementation therefore preserves `m` as `buyer_is_maker`; inferred taker/aggressor side is the inverse. Because the WebSocket page's prose/sample annotation is inconsistent, this is strong repeated live evidence, not a substitute for written confirmation from Toobit.
+REST/WS side comparison remains provisional. Earlier probes observed 547 exact timestamp/price/quantity matches with the same boolean value for WS `m` and REST `ibm`. The latest probe observed 272 exact tuple matches: 271 had `m == ibm`, but one had the opposite value. Exact-tuple matching can be ambiguous when prints share timestamp, price and quantity; therefore these samples do not establish authoritative semantics. The parser retains the raw boolean as a provisional `buyer_is_maker` interpretation, but this mapping is explicitly not exchange-confirmed.
 
-| Contract | First-probe prints | Buyer-is-maker true | Buyer-is-maker false | REST/WS exact matches across two probes | Same mapping |
-|---|---:|---:|---:|---:|---:|
-| BTC-SWAP-USDT | 152 | 70 | 82 | 103 | 103 |
-| ETH-SWAP-USDT | 104 | 59 | 45 | 113 | 113 |
-| SOL-SWAP-USDT | 82 | 44 | 38 | 111 | 111 |
-| TRX-SWAP-USDT | 61 | 29 | 32 | 102 | 102 |
-| XAU-SWAP-USDT | 68 | 40 | 28 | 118 | 118 |
-| **Total** | **467** | **242** | **225** | **547** | **547** |
+The trade-side evidence builder is now diagnostic-only and emits zero confidence with reason codes marking the mapping provisional. It is not wired into candle replay, signal fusion, or execution. The archived normalized rows preserve the maker flag and an explicitly inferred taker-side field, while the manifest sets `trade_side_signal_eligible=false`. Do not use the inferred side for strategy decisions until Toobit confirms the field semantics in writing.
 
-The first probe's corrected inferred taker-side counts are the inverse: taker sells equal buyer-is-maker true (242), and taker buys equal buyer-is-maker false (225). The second cross-check probe received 448 prints and 144 frames, with 272 exact matches. The third probe received 477 prints and 159 frames, with 275 exact matches. The third probe's per-symbol taker-side counts were BTC 82 buy/70 sell, ETH 49/51, SOL 42/43, TRX 33/32, XAU 33/42. These are brief samples, not a strategy signal or representative daily distribution.
+The latest 25-second probe (run `52178216441`) received 159 frames and 473 parsed prints across all five contracts. It recorded 272 exact REST/WS tuple matches, one opposite boolean comparison, and no transport/schema errors. The separate 60-second collector (run `52178216387`) archived 720 prints across 380 frames: BTC 275, ETH 141, SOL 111, TRX 112, XAU 81. Capture timestamps include the exchange's initial recent-trades batch; they do not prove a continuous historical tape. No credentials, account streams, raw frames, or orders were used.
 
-The parser and trade-flow aggregation now represent maker side explicitly and derive taker side as its inverse. This specialist remains isolated from candle replay, signal fusion and execution. Short-window REST/WS agreement does not establish a continuous complete history, exchange-wide guarantees, execution quality or profitability.
-
-Artifacts: GitHub Actions runs `52175686476` (initial schema probe), `52175885782` (first REST/WS side cross-check), and `52176059956` (repeat side cross-check). Each diagnostic artifact is retained for 7 days. Unit CI passed 132 tests on the corrected parser/flow implementation and `deploy.py` reported `SAFE_BOOTSTRAP`, with live execution not permitted. The separate six-month Binance OHLCV walk-forward also completed successfully; its negative net results remain unchanged and the multi-timeframe model is not approved for promotion.
+Artifacts: run `52178216441` (`toobit-public-trade-probe`) and run `52178216387` (`toobit-public-trade-dataset`). The trade sample is short and not sufficient for model training or walk-forward evaluation.
 
 
 ## First normalized Toobit public trade dataset
