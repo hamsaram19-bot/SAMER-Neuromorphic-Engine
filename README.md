@@ -73,3 +73,6 @@ Copy `.env.example` into a private environment configuration only for local deve
 ## License and operational note
 
 Trading futures involves substantial risk. This repository is engineering software, not a promise of profitability. Live operation requires explicit operator authorization and ongoing monitoring.
+
+
+Historical-data foundation: public Toobit USDT-M kline retrieval is metadata-gated to currently eligible BTC/ETH/SOL/XAU/TRX contracts; OHLCV validation uses Decimal arithmetic, rejects malformed or non-chronological candles, and reports gaps without filling them. This is ingestion capability, not evidence that real historical data has been collected or that the strategy is profitable.
