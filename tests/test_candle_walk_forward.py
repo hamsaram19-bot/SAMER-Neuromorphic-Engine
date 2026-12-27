@@ -26,6 +26,9 @@ def test_candle_replay_does_not_fabricate_order_book_and_is_deterministic():
     second = replay_candles_shadow(data, config=ReplayConfig())
     assert first == second
     assert replay_candles_shadow(data[:7], config=ReplayConfig()) == first[:7]
+    assert first[1].observed_at_ms == data[1].open_time_ms + 900_000
+    assert first[1].fusion.valid
+    assert set(first[1].fusion.valid_channels) == {"trend", "volatility"}
     assert all(record.features.visible_bid_quantity == 0 for record in first)
     assert all(record.features.visible_ask_quantity == 0 for record in first)
     assert all("ohlcv_only_no_order_book" in record.features.reason_codes for record in first)
