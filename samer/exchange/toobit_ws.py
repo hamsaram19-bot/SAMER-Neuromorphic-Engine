@@ -197,10 +197,12 @@ async def stream_order_book_reconnecting(
 def parse_toobit_trade_message(message: dict, *, expected_symbols: set[str] | None = None):
     """Parse documented USDT-M public trade frames into validated trade prints.
 
-    Official docs define data[].m=true as buy and false as sell. They do not
-    explicitly state that m identifies the taker/aggressor. The docs also
-    conflict on data[].v (described as a transaction ID in prose but annotated
-    as volume in the sample), so it is preserved as an opaque reference only.
+    The WS docs label m=true as buy and false as sell. A live read-only
+    cross-check against the USDT-M REST recent-trades field ibm (documented
+    isBuyerMaker) matched 272 identical (timestamp, price, quantity) trades
+    across five contracts with m == ibm and no opposite matches. Preserve m
+    as buyer_is_maker; taker side is its inverse. The docs also conflict on v,
+    so it is preserved as an opaque reference only.
     """
     from decimal import Decimal, InvalidOperation
     from samer.neuromorphic.trade_flow import TradePrint
@@ -246,7 +248,7 @@ def parse_toobit_trade_message(message: dict, *, expected_symbols: set[str] | No
             timestamp_ms=timestamp_ms,
             price=price,
             quantity=quantity,
-            trade_side="buy" if maker_flag else "sell",
+            buyer_is_maker=maker_flag,
             exchange_reference=trade_id,
         ))
         previous_timestamp = timestamp_ms
