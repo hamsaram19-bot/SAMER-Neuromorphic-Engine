@@ -1,0 +1,46 @@
+name: Collect Toobit public trade dataset
+
+on:
+  pull_request:
+    paths:
+      - "samer/exchange/toobit_ws.py"
+      - "samer/exchange/toobit.py"
+      - "samer/neuromorphic/trade_flow.py"
+      - "samer/market/toobit_trade_archive.py"
+      - "scripts/collect_toobit_trade_dataset.py"
+      - "tests/test_toobit_trade_archive.py"
+      - ".github/workflows/collect-toobit-trade-dataset.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  collect-public-trades:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install public market-data dependencies
+        run: python -m pip install -e ".[ws]"
+      - name: Collect bounded public trade prints
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            duration=300
+          else
+            duration=60
+          fi
+          python scripts/collect_toobit_trade_dataset.py --duration-seconds "$duration"
+      - name: Upload normalized trade dataset and manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: toobit-public-trade-dataset
+          path: toobit-trade-dataset-*/
+          if-no-files-found: warn
+          retention-days: 30

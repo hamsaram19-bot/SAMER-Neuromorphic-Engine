@@ -51,3 +51,31 @@ def test_klines_rejects_non_array_exchange_response():
             return {"data": []}
     with pytest.raises(ToobitAPIError):
         BadResponse({"BTC": {"symbol": "BTC-SWAP-USDT"}}).klines("BTC", "1m")
+
+
+def test_recent_trades_uses_verified_contract_and_validates_ibm():
+    class TradeClient(FakeClient):
+        def _get(self, path, params=None, signed=False):
+            self.request = (path, params, signed)
+            return [{"p": "100", "q": "0.2", "t": 123456, "ibm": True}]
+
+    client = TradeClient({"BTC": {"symbol": "BTC-SWAP-USDT"}})
+    rows = client.recent_trades("BTC", limit=60)
+    assert rows[0]["ibm"] is True
+    path, params, signed = client.request
+    assert path == "/quote/v1/trades"
+    assert ("symbol", "BTC-SWAP-USDT") in params
+    assert ("limit", "60") in params
+    assert signed is False
+
+
+def test_recent_trades_rejects_bad_envelope_and_ibm_type():
+    class BadTradeClient(FakeClient):
+        def _get(self, path, params=None, signed=False):
+            return [{"p": "1", "q": "1", "t": 1, "ibm": "true"}]
+
+    client = BadTradeClient({"BTC": {"symbol": "BTC-SWAP-USDT"}})
+    with pytest.raises(ToobitAPIError, match="boolean"):
+        client.recent_trades("BTC")
+    with pytest.raises(ValueError):
+        client.recent_trades("BTC", limit=61)

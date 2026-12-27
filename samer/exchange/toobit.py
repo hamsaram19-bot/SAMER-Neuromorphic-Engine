@@ -184,6 +184,33 @@ class ToobitReadOnlyClient:
             from_time=from_time, to_time=to_time, limit=limit,
         )
 
+    def funding_rate_history(self, asset: str, *, from_id: int | None = None,
+                             limit: int = 1000) -> list[dict]:
+        """Fetch public historical USDT-M funding settlements by descending record ID."""
+        if asset not in ALLOWED_ASSETS:
+            raise ValueError("asset is not in the configured allowlist")
+        if not isinstance(limit, int) or not 1 <= limit <= 1000:
+            raise ValueError("funding history limit must be between 1 and 1000")
+        if from_id is not None and (not isinstance(from_id, int) or from_id <= 0):
+            raise ValueError("from_id must be a positive record ID")
+        contract = self.eligible_contracts().get(asset)
+        symbol = contract.get("symbol") if contract else None
+        if not symbol:
+            raise ToobitAPIError(f"No active linear USDT-M contract verified for {asset}")
+        params = [("symbol", symbol), ("limit", str(limit))]
+        if from_id is not None:
+            params.append(("fromId", str(from_id)))
+        result = self._get("/api/v1/futures/historyFundingRate", params)
+        if not isinstance(result, list) or any(not isinstance(row, dict) for row in result):
+            raise ToobitAPIError("Toobit funding history response must be an object array")
+        required = {"id", "symbol", "settleTime", "settleRate", "period", "fundingType"}
+        for row in result:
+            if not required.issubset(row) or row["symbol"] != symbol:
+                raise ToobitAPIError("Toobit funding history row is missing fields or has a mismatched symbol")
+            if str(row["fundingType"]) not in {"0", "1"}:
+                raise ToobitAPIError("Toobit funding history has an unknown funding type")
+        return result
+
     def balances(self):
         return self._get("/api/v1/futures/balance", signed=True)
 
@@ -196,3 +223,31 @@ class ToobitReadOnlyClient:
     def account_snapshot(self) -> dict:
         return {"balances": self.balances(), "positions": self.positions(),
                 "open_orders": self.open_orders()}
+
+
+    def recent_trades(self, asset: str, *, limit: int = 60) -> list[dict]:
+        """Fetch public recent USDT-M trades for a verified allowlisted contract.
+
+        Toobit documents `ibm` as isBuyerMaker. This field is kept separate
+        from the WebSocket `m` field so their observed relationship can be
+        checked rather than assumed.
+        """
+        if asset not in ALLOWED_ASSETS:
+            raise ValueError("asset is not in the configured allowlist")
+        if not isinstance(limit, int) or not 1 <= limit <= 60:
+            raise ValueError("recent trade limit must be between 1 and 60")
+        contract = self.eligible_contracts().get(asset)
+        symbol = contract.get("symbol") if contract else None
+        if not symbol:
+            raise ToobitAPIError(f"No active linear USDT-M contract verified for {asset}")
+        result = self._get("/quote/v1/trades", [
+            ("symbol", symbol), ("limit", str(limit)),
+        ])
+        if not isinstance(result, list) or any(not isinstance(row, dict) for row in result):
+            raise ToobitAPIError("Toobit recent trades response must be an object array")
+        for row in result:
+            if not {"p", "q", "t", "ibm"}.issubset(row):
+                raise ToobitAPIError("Toobit recent trade row is missing documented fields")
+            if type(row["ibm"]) is not bool:
+                raise ToobitAPIError("Toobit recent trade ibm must be a boolean")
+        return result
