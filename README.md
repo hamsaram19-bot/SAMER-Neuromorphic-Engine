@@ -2,7 +2,7 @@
 
 A compact, safety-first trading system for **Toobit USDT-M Futures**, designed from a clean slate.
 
-> **Current status: Phase 1 — architecture and contracts.** This repository currently contains design documentation only. No live trading code, exchange credentials, deployed service, or automated order execution is present.
+> **Current status: Phase 2 — foundational runtime.** The repository now includes validated environment settings, atomic versioned state persistence, an exchange adapter protocol, a safe bootstrap script, and initial tests. Live exchange calls and live order submission are not implemented or enabled.
 
 ## Mission
 
@@ -35,6 +35,26 @@ The system is not intended to imitate biological intelligence literally or requi
 - [Safety and risk contract](docs/SAFETY.md) — non-negotiable execution and risk rules.
 - [State contract](docs/STATE_SCHEMA.md) — compact `state.json` format and recovery rules.
 - [Roadmap and acceptance gates](docs/ROADMAP.md) — phase-by-phase build and verification plan.
+
+## Phase 2 quick start
+
+Python 3.11+:
+
+```bash
+python -m pip install -e ".[dev]"
+python deploy.py
+python -m pytest
+```
+
+Copy `.env.example` into a private environment configuration only for local development. Never commit real secrets. The bootstrap creates `state.json` if absent and keeps the kill switch enabled. It never submits orders.
+
+## Phase 2 runtime layout
+
+- `samer/config.py`: validated environment settings.
+- `samer/state_store.py`: atomic, versioned JSON state persistence.
+- `samer/exchange/base.py`: asynchronous exchange adapter contract.
+- `deploy.py`: safe preflight; live execution is hard-disabled.
+- `tests/`: initial configuration and persistence tests.
 
 ## Development principles
 
