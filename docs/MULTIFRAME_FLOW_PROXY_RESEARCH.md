@@ -56,3 +56,24 @@ python scripts/evaluate_multiframe_binance.py \
 ```
 
 The report is written to `multiframe-flow-proxy-report.json`.
+
+
+## Completed evaluation — 2026-12-28
+
+GitHub Actions run [#3](https://github.com/hamsaram19-bot/SAMER-Neuromorphic-Engine/actions/runs/52173824597) completed successfully. The workflow downloaded the checksum-verified Binance Vision archive, ran **126 tests**, ran the safe bootstrap, evaluated all five assets, and uploaded the report artifact `multiframe-flow-proxy-report`.
+
+Each asset contributed 17,472 scored out-of-sample observations after the 96-candle warmup. The frozen signal produced negative average net expectancy for every asset at all tested costs.
+
+| Asset | Candidates | Coverage | Win rate at 5 bps | Average gross bps | Average net at 5 bps | Average net at 10 bps |
+|---|---:|---:|---:|---:|---:|---:|
+| BTC | 3,726 | 21.33% | 36.12% | +0.346 | -4.654 | -9.654 |
+| ETH | 2,967 | 16.98% | 37.82% | +0.076 | -4.924 | -9.924 |
+| SOL | 3,516 | 20.12% | 39.36% | -0.323 | -5.323 | -10.323 |
+| TRX | 4,941 | 28.28% | 26.23% | +0.220 | -4.780 | -9.780 |
+| XAU | 4,703 | 26.92% | 25.86% | -0.082 | -5.082 | -10.082 |
+
+At 20 bps the average net result is lower by another 10 bps per candidate for every asset. The 5 bps net win rates are also low; no asset approaches positive net expectancy.
+
+**Decision: no-go.** The new multi-timeframe/candle-flow-proxy signal is not promoted. It remains research-only. The result is not Toobit performance, and the final data segment is not a pristine project-wide holdout because this archive was examined in prior phases. True aggressor-side order-flow data remains a separate data-ingestion requirement.
+
+Artifact: [download report from GitHub Actions](https://github.com/hamsaram19-bot/SAMER-Neuromorphic-Engine/actions/runs/52173824597).
