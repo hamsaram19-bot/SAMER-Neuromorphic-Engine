@@ -4,12 +4,16 @@ on:
   pull_request:
     paths:
       - "samer/backtest/**"
+      - "samer/market/incremental_toobit_archive.py"
+      - "scripts/update_toobit_incremental_archive.py"
+      - "scripts/collect_toobit_contract_specs.py"
       - "samer/exchange/toobit.py"
       - "samer/market/toobit_dataset.py"
       - "samer/market/historical_collector.py"
       - "scripts/collect_historical_dataset.py"
       - "scripts/collect_toobit_funding_history.py"
       - "scripts/run_historical_backtest.py"
+      - "tests/test_incremental_toobit_archive.py"
       - "tests/test_historical_backtest.py"
       - "tests/test_toobit_dataset.py"
       - "tests/test_toobit_funding_history.py"
@@ -38,6 +42,8 @@ jobs:
       - name: Collect 60-day Toobit public funding history and mark prices
         continue-on-error: true
         run: python scripts/collect_toobit_funding_history.py --lookback-days 60 --output artifacts/toobit_funding_history
+      - name: Snapshot current Toobit linear-contract quantity filters
+        run: python scripts/collect_toobit_contract_specs.py
       - name: Run Toobit historical backtest on verified contiguous partial windows
         run: |
           python scripts/run_historical_backtest.py \
@@ -45,6 +51,7 @@ jobs:
             --allow-partial-toobit \
             --data-dir artifacts/toobit_historical \
             --funding-dir artifacts/toobit_funding_history \
+            --contract-specs artifacts/toobit_contract_specs.json \
             --output artifacts/toobit_backtest \
             --fee-bps-per-side 2 \
             --spread-bps-per-side 1 \
@@ -59,6 +66,8 @@ jobs:
           path: |
             artifacts/toobit_historical/
             artifacts/toobit_funding_history/
+            artifacts/toobit_contract_specs.json
+            artifacts/toobit_contract_specs.json.sha256
             artifacts/toobit_backtest/
           if-no-files-found: warn
           retention-days: 30
