@@ -76,3 +76,8 @@ Trading futures involves substantial risk. This repository is engineering softwa
 
 
 Historical-data foundation: public Toobit USDT-M kline retrieval is metadata-gated to currently eligible BTC/ETH/SOL/XAU/TRX contracts; OHLCV validation uses Decimal arithmetic, rejects malformed or non-chronological candles, and reports gaps without filling them. This is ingestion capability, not evidence that real historical data has been collected or that the strategy is profitable.
+
+
+## Historical research data status
+
+Toobit six-month 15m candles remain partial. A separate Binance USDⓈ-M research archive workflow now uses checksum-verified daily files from the official Binance Vision host; it is not Toobit data. The Binance archive run is in progress, and no six-month dataset is accepted until per-asset coverage, gaps, and SHA-256 checks are verified. See [Binance historical data](docs/BINANCE_HISTORICAL_DATA.md).
