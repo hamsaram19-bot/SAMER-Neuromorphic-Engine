@@ -53,10 +53,10 @@ def test_rejects_source_page_that_does_not_progress(tmp_path):
 
 
 def test_pagination_rejects_repeated_page_when_end_time_is_ignored(tmp_path):
-    source = FakeSource([[row(0), row(60_000)], [row(0), row(60_000)]])
+    source = FakeSource([[row(60_000), row(120_000)], [row(60_000), row(120_000)]])
     with pytest.raises(ValueError):
         collect_and_archive(
             source, asset="BTC", interval="1m", start_time_ms=0,
-            end_time_ms=60_000, destination=tmp_path / "repeat",
+            end_time_ms=120_000, destination=tmp_path / "repeat",
             retrieved_at_ms=1, page_limit=2,
         )
