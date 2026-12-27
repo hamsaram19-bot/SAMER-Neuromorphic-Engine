@@ -1,0 +1,150 @@
+# Build Roadmap and Acceptance Gates
+
+Each phase is a separate work package. A phase is not complete because files were written; it is complete only when its acceptance evidence exists. No phase silently authorizes the next.
+
+## Phase 1 — Architecture and contracts
+
+**Status:** Documentation baseline being established.
+
+Deliverables:
+- project charter and scope;
+- module boundaries and event flow;
+- safety and risk invariants;
+- state schema and recovery contract;
+- implementation sequence and measurable gates.
+
+Exit gate:
+- owner reviews and approves the architecture;
+- unresolved Toobit capabilities are explicitly listed rather than assumed;
+- no implementation or live actions are represented as complete.
+
+## Phase 2 — Minimal runtime foundation
+
+Deliverables:
+- Python package skeleton and dependency policy;
+- typed configuration loaded from environment;
+- structured redacted logging;
+- compact state store with atomic writes, validation, migration, and process lock;
+- `deploy.py` safe preflight and health output;
+- CI lint/type/unit-test workflow.
+
+Acceptance:
+- fresh boot creates OBSERVE-only state;
+- no secrets in repository, state, or logs;
+- corrupt state and missing configuration fail safely;
+- measured memory use is recorded and remains under the 500 MiB hard ceiling;
+- no exchange order methods are implemented or callable yet.
+
+## Phase 3 — Toobit read-only connectivity and instrument discovery
+
+Deliverables:
+- REST client with TLS, signing, timeouts, rate limiting, and redaction;
+- WebSocket market client with reconnect/backoff/heartbeat;
+- verified contract metadata mapping for BTC, ETH, SOL, XAU, TRX;
+- account/position/order read and reconciliation adapters where permissions allow.
+
+Acceptance:
+- public feed tests with recorded fixtures;
+- authenticated read test without exposing credentials;
+- instrument rules and rate limits captured from current exchange responses/docs;
+- unsupported contracts clearly disabled;
+- stale feed, sequence gaps, and API errors block candidate freshness;
+- no order submission capability.
+
+## Phase 4 — Market features and neuromorphic inference (shadow only)
+
+Deliverables:
+- bounded feature extraction and regime classification;
+- decaying evidence traces;
+- specialist evidence channels and fusion;
+- confidence calibration and reason codes;
+- phase gating and deterministic replay.
+
+Acceptance:
+- no look-ahead leakage in replay tests;
+- deterministic replay yields repeatable decisions;
+- stale/missing evidence lowers validity and cannot increase confidence;
+- regime-separated walk-forward evaluation is reported;
+- shadow mode cannot call private order endpoints.
+
+## Phase 5 — Risk, sizing, and protection capability proof
+
+Deliverables:
+- contract-aware sizing and conservative rounding;
+- drawdown, aggregate exposure, correlation, and margin controls;
+- fee/funding/slippage cost guard;
+- Toobit-specific proof of attached/atomic SL+TP semantics per contract/order type;
+- protection verification and emergency policy design.
+
+Acceptance:
+- property tests show size never exceeds risk budget;
+- minimum quantity that exceeds risk budget is rejected;
+- all hard risk limits are deterministic and cannot be changed by the model;
+- protection semantics are proven with docs and non-live/safe exchange capability tests;
+- if protection-before-entry cannot be guaranteed, live entries remain permanently disabled for that path.
+
+## Phase 6 — Execution state machine in simulation
+
+Deliverables:
+- idempotent order lifecycle and client IDs;
+- simulated adapter and fault-injection harness;
+- protected entry/exit, cancel/replace, reconciliation, and reversal state machines;
+- staged profit-taking and break-even after costs;
+- kill switch and degraded-state behavior.
+
+Acceptance:
+- duplicate submissions are prevented under timeout/retry tests;
+- no simulated entry can exist without both protection legs;
+- reversal confirms prior exposure state before opposite entry;
+- disconnects and partial fills reconcile correctly;
+- every transition has auditable reason codes.
+
+## Phase 7 — Post-trade learning and evaluation
+
+Deliverables:
+- realized outcome ingestion including fees and funding;
+- bounded Actor-Critic updates in shadow mode;
+- model/version registry in compact state;
+- rollback and promotion workflow.
+
+Acceptance:
+- reward is net of realized costs;
+- no learning update changes hard risk limits;
+- out-of-sample and walk-forward results beat defined baselines after costs;
+- drawdown, tail loss, turnover, and regime robustness are reviewed;
+- model promotion is explicit and reversible.
+
+## Phase 8 — Operator interface and reporting
+
+Deliverables:
+- searchable five-family symbol view;
+- live status and feed/reconciliation/protection indicators;
+- open/closed positions and order lifecycle;
+- realized/unrealized PnL, fees, funding, and reason for each close/loss;
+- clear separation of live, paper, and shadow data.
+
+Acceptance:
+- every reported fill/PnL item traces to exchange records;
+- estimated values are labeled;
+- stale or missing data is visible, not shown as zero;
+- interface is usable on iPhone-sized screens and supports Persian RTL where needed.
+
+## Phase 9 — Controlled live readiness
+
+Prerequisites:
+- phases 2–8 accepted;
+- current Toobit API behavior verified;
+- no unresolved critical/high security findings;
+- exchange account permissions minimized;
+- deployment secret handling verified;
+- resource limits measured under stress;
+- operator reviews the risk policy and live runbook.
+
+Acceptance:
+- explicit separate approval for live activation;
+- preflight passes with real authenticated read data;
+- kill switch and emergency procedures tested;
+- initial exposure caps are conservative and independently verified;
+- first live order, if separately authorized, is monitored and reconciled end-to-end.
+
+**Important:** Approval of Phase 1 is not approval for live trading, deployment, credentials handling, or subsequent phases.
