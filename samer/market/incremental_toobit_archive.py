@@ -76,7 +76,7 @@ def _read_archive(base: Path, asset: str, interval: str):
 def update_toobit_incremental_archive(
     client: IncrementalKlineClient, *, asset: str, interval: str,
     archive_base: str | Path, retrieved_at_ms: int,
-    bootstrap_candles: int = 900, page_limit: int = 1000,
+    bootstrap_candles: int = 5760, page_limit: int = 1000,
 ) -> dict[str, object]:
     """Bootstrap once, then append only newly closed candles.
 
