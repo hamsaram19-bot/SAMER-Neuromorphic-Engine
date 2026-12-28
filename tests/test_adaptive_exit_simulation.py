@@ -25,7 +25,7 @@ def stream(count=45, signal_indices=(30, 32), negative_indices=(), spike_index=N
         records.append(SimpleNamespace(
             observed_at_ms=(i + 1) * 900_000,
             fusion=SimpleNamespace(score=score),
-            gate=SimpleNamespace(phase="CANDIDATE" if i in signal_indices else "OBSERVE"),
+            gate=SimpleNamespace(phase="CANDIDATE" if i in signal_indices or i in negative_indices else "OBSERVE"),
         ))
     return tuple(candles), tuple(records)
 
@@ -80,7 +80,7 @@ def test_same_bar_stop_and_target_uses_conservative_stop_first():
 
 
 def test_stop_gap_fills_at_worse_open_not_stop_trigger():
-    candles, records = stream(signal_indices=(30,), stop_index=31, gap_index=31)
+    candles, records = stream(signal_indices=(30,), stop_index=32, gap_index=32)
     result = evaluate_adaptive_exit_policies(
         candles, records, policies=("atr_stop_1_5",),
     )
