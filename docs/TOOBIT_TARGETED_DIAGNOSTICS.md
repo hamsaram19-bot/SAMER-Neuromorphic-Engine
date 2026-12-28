@@ -1,0 +1,38 @@
+# Toobit TRX / XAU Targeted Shadow Diagnostics
+
+## Purpose
+
+Investigate why the current 30-day, 15-minute OHLCV shadow benchmark has weak net results for TRX and XAU. This is a read-only research extension. It does not alter the production signal, Supabase rows, exchange permissions, or execution paths.
+
+## Evaluation design
+
+For TRX and XAU only, the hourly Toobit shadow workflow runs a predeclared sensitivity set:
+
+| Variant | Volume surge ratio | Candidate score threshold |
+|---|---:|---:|
+| Baseline | 1.20 | 0.25 |
+| Relaxed volume | 1.10 | 0.25 |
+| Strict volume | 1.40 | 0.25 |
+| Relaxed score | 1.20 | 0.20 |
+| Strict score | 1.20 | 0.30 |
+
+Each variant is evaluated chronologically with a 32-candle warmup and 96-candle test folds. Metrics are reported at 2 and 5 bps assumed round-trip costs, including candidate coverage, win rate, average gross/net bps, cumulative net bps, drawdown, positive-fold count, median fold net return, and individual fold results.
+
+The same 30-day sample is reused to compare the predeclared variants. This is an exploratory sensitivity analysis, not an untouched holdout and not a parameter optimizer. No variant is selected as a winner, persisted, or promoted. The existing model remains unchanged.
+
+## Interpretation guide
+
+- If relaxing volume confirmation increases candidates but worsens net expectancy, the signal may be relying on volume spikes to avoid weak setups.
+- If stricter volume improves per-candidate expectancy but leaves few candidates or unstable folds, the evidence is not sufficient to deploy it.
+- If score-threshold changes alter outcomes materially, the candidate gate is sensitive and requires more independent history.
+- A positive aggregate with few positive folds is not robust evidence. Inspect fold dispersion and both cost assumptions.
+- If all variants remain negative, do not keep lowering thresholds to force more trades. The result is a no-go for this signal path on that asset until a new hypothesis is tested on independent data.
+
+## Safety and limitations
+
+- Public Toobit USDT-M candles only; no private account endpoints or credentials.
+- No orders, database writes, model training, model promotion, or production setting changes.
+- Close-to-close next-15m labels are not executable fills.
+- 2/5 bps are assumptions, not verified Toobit fees or slippage.
+- Funding, spread, market impact, latency, liquidation and portfolio exposure are excluded.
+- Reusing one month for multiple variants creates selection risk; results must not be interpreted as proof of future profitability.
