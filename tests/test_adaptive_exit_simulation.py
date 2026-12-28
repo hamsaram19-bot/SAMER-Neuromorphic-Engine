@@ -9,15 +9,16 @@ from samer.neuromorphic.adaptive_exit_simulation import (
 )
 
 
-def stream(count=45, signal_indices=(30, 32), spike_index=None):
+def stream(count=45, signal_indices=(30, 32), spike_index=None, stop_index=None):
     candles, records = [], []
     for i in range(count):
         price = Decimal("100")
         high = price + (Decimal("3") if i == spike_index else Decimal("1"))
+        low = price - (Decimal("5") if i == stop_index else Decimal("1"))
         candles.append(HistoricalCandle(
             asset="TRX", symbol="TRX-SWAP-USDT", interval="15m",
             open_time_ms=i * 900_000, open=price,
-            high=high, low=price - Decimal("1"),
+            high=high, low=low,
             close=price + Decimal("0.1"), volume=Decimal("10"),
         ))
         score = Decimal("0.8") if i in signal_indices else Decimal("0")
@@ -66,3 +67,13 @@ def test_rejects_bad_streams_and_unknown_policy():
         evaluate_adaptive_exit_policies(candles, records[:-1])
     with pytest.raises(ValueError, match="unknown"):
         evaluate_adaptive_exit_policies(candles, records, policies=("magic",))
+
+
+def test_same_bar_stop_and_target_uses_conservative_stop_first():
+    candles, records = stream(signal_indices=(30,), spike_index=31, stop_index=31)
+    result = evaluate_adaptive_exit_policies(
+        candles, records, policies=("atr_bracket_1_0x1_5",),
+    )
+    report = result["policies"]["atr_bracket_1_0x1_5"]["overall"]["maker_maker"]
+    assert report["exit_reasons"] == {"stop": 1}
+    assert Decimal(report["average_gross_bps"]) == Decimal("-200")
