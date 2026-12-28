@@ -222,14 +222,25 @@ def collect_asset(client, db: SupabaseREST, asset: str, server_time_ms: int) -> 
         raise ValueError("incremental candle range is incomplete or contains gaps")
     records = _db_rows(report, datetime.now(timezone.utc).isoformat())
     db.upsert(records)
+    incremental_count = len(records)
+    total_appended = backfilled_count + incremental_count
     return {
-        "status": "appended",
+        "status": "backfilled_and_appended" if backfilled_count else "appended",
         "asset": asset,
         "symbol": symbol,
-        "appended_count": len(records),
-        "first_open_time_ms": report.first_open_time_ms,
+        "appended_count": total_appended,
+        "backfilled_count": backfilled_count,
+        "incremental_count": incremental_count,
+        "first_open_time_ms": (
+            target_start if backfilled_count and backfill_coverage == "requested_window"
+            else report.first_open_time_ms
+        ),
         "last_open_time_ms": report.last_open_time_ms,
-        "coverage": "requested_window" if earliest is not None and earliest <= target_start else "exchange_retention_limited",
+        "coverage": backfill_coverage or (
+            "requested_window"
+            if earliest is not None and earliest <= target_start
+            else "exchange_retention_limited"
+        ),
     }
 
 
