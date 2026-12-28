@@ -41,8 +41,8 @@ def test_fee_modes_directional_funding_and_score_buckets():
     assert result["round_trip_fee_scenarios_bps"]["maker_open_maker_close"] == "4"
     key = result["cost_sensitivity"]["delay_0_horizon_2"]
     taker = key["taker_open_taker_close"]
-    assert taker["direction"]["LONG"]["all"]["observations"] == 2
-    assert taker["direction"]["SHORT"]["all"]["observations"] == 2
+    assert taker["direction"]["LONG"]["observations"] == 2
+    assert taker["direction"]["SHORT"]["observations"] == 2
     assert taker["overall"]["all"]["average_funding_cost_bps"] is not None
     assert result["slippage_policy"]["measured_slippage_available"] is False
     assert result["orders_submitted"] is False
@@ -56,8 +56,8 @@ def test_funding_positive_rate_charges_long_and_credits_short():
                 "settleRate": "0.001", "period": "8H", "fundingType": 0}]
     result = evaluate_toobit_execution_costs(candles, records, funding, horizons=(2,), delays=(0,))
     groups = result["cost_sensitivity"]["delay_0_horizon_2"]["taker_open_taker_close"]["direction"]
-    long_cost = Decimal(groups["LONG"]["all"]["average_funding_cost_bps"])
-    short_cost = Decimal(groups["SHORT"]["all"]["average_funding_cost_bps"])
+    long_cost = Decimal(groups["LONG"]["average_funding_cost_bps"])
+    short_cost = Decimal(groups["SHORT"]["average_funding_cost_bps"])
     assert long_cost > 0
     assert short_cost < 0
 
