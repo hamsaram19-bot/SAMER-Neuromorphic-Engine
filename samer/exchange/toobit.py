@@ -184,6 +184,23 @@ class ToobitReadOnlyClient:
             from_time=from_time, to_time=to_time, limit=limit,
         )
 
+    def funding_history(self, symbol: str, *, limit: int = 1000) -> list[dict]:
+        """Fetch public settled funding history for a verified active USDT-M contract."""
+        if not isinstance(limit, int) or not 1 <= limit <= 1000:
+            raise ValueError("funding history limit must be between 1 and 1000")
+        eligible_symbols = {
+            item.get("symbol") for item in self.eligible_contracts().values()
+            if isinstance(item, dict)
+        }
+        if symbol not in eligible_symbols:
+            raise ValueError("funding history requires a currently verified USDT-M contract symbol")
+        result = self._get("/api/v1/futures/historyFundingRate", [
+            ("symbol", symbol), ("limit", str(limit)),
+        ])
+        if not isinstance(result, list) or any(not isinstance(item, dict) for item in result):
+            raise ToobitAPIError("Toobit funding history response must be an object array")
+        return result
+
     def balances(self):
         return self._get("/api/v1/futures/balance", signed=True)
 

@@ -18,9 +18,15 @@ jobs:
       - run: python -m pip install -e ".[dev]"
       - run: python -m pytest -q
       - name: Run isolated read-only TRX/XAU diagnostics
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'research/trx-xau-trade-excursion-diagnostics'
+        if: github.event_name == 'pull_request' && contains(fromJSON('["research/trx-xau-trade-excursion-diagnostics", "research/toobit-signal-quality-execution-costs"]'), github.event.pull_request.head.ref)
         env:
           SUPABASE_URL: https://gdtukzkgscijhxqscfjf.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python scripts/diagnose_toobit_trade_excursions.py
+      - name: Run read-only Toobit signal quality and execution-cost diagnostics
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'research/toobit-signal-quality-execution-costs'
+        env:
+          SUPABASE_URL: https://gdtukzkgscijhxqscfjf.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python scripts/diagnose_toobit_signal_quality_execution_costs.py
       - run: python deploy.py
