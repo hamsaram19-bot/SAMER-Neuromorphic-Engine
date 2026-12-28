@@ -43,13 +43,15 @@ create trigger holdout_manifest_immutable
 before update or delete on public.toobit_shadow_holdout_manifest
 for each row execute function public.reject_holdout_mutation();
 
-alter table public.toobit_shadow_holdout_manifest enable row level security;
-alter table public.toobit_shadow_holdout_candles enable row level security;
-
-revoke all on public.toobit_shadow_holdout_manifest from anon, authenticated;
-revoke all on public.toobit_shadow_holdout_candles from anon, authenticated;
+revoke all on public.toobit_shadow_holdout_manifest from public, anon, authenticated, service_role;
+revoke all on public.toobit_shadow_holdout_candles from public, anon, authenticated, service_role;
 grant select, insert on public.toobit_shadow_holdout_manifest to service_role;
 grant select, insert on public.toobit_shadow_holdout_candles to service_role;
+
+revoke all on function public.reject_holdout_mutation() from public, anon, authenticated, service_role;
+
+alter table public.toobit_shadow_holdout_manifest enable row level security;
+alter table public.toobit_shadow_holdout_candles enable row level security;
 
 drop policy if exists holdout_manifest_service_role on public.toobit_shadow_holdout_manifest;
 create policy holdout_manifest_service_role on public.toobit_shadow_holdout_manifest
