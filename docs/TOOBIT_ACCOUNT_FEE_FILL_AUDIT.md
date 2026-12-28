@@ -35,7 +35,9 @@ Non-USDT commission assets are counted but not converted. Realized PnL is the su
 
 ## Running
 
-Run from the repository root in an isolated research environment with the two secrets provided through its secret manager:
+**Important:** this repository is public. Do not execute this script in GitHub Actions or another runner whose logs are public/shared, because even aggregate account financial metrics are private. Run only in a private, access-controlled runner (for example, a private Railway job or a trusted local environment) with logs restricted to the account owner. Do not add Toobit credentials as GitHub Actions secrets for a public workflow.
+
+Run from the repository root in an isolated private environment with the two secrets provided through its secret manager:
 
 ```bash
 python scripts/audit_toobit_account_fees_fills.py
