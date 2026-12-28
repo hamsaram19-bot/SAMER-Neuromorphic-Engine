@@ -1,10 +1,11 @@
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 
 from samer.market.historical_data import HistoricalCandle
 from samer.neuromorphic.candle_diagnostics import (
-    PREDECLARED_VARIANTS, evaluate_predeclared_sensitivity,
+    PREDECLARED_VARIANTS, audit_candidate_thresholds, evaluate_predeclared_sensitivity,
 )
 
 
@@ -47,3 +48,43 @@ def test_predeclared_sensitivity_rejects_empty_data_and_invalid_costs():
         evaluate_predeclared_sensitivity(())
     with pytest.raises(ValueError, match="cost"):
         evaluate_predeclared_sensitivity(make_candles(), costs_bps=(Decimal("-1"),))
+
+
+
+def test_candidate_threshold_audit_proves_threshold_changes_selection():
+    records = [
+        SimpleNamespace(fusion=SimpleNamespace(
+            valid=True, score=Decimal("0.18"), confidence=Decimal("0.8"),
+        )),
+        SimpleNamespace(fusion=SimpleNamespace(
+            valid=True, score=Decimal("-0.24"), confidence=Decimal("0.9"),
+        )),
+        SimpleNamespace(fusion=SimpleNamespace(
+            valid=True, score=Decimal("0.28"), confidence=Decimal("0.7"),
+        )),
+        SimpleNamespace(fusion=SimpleNamespace(
+            valid=True, score=Decimal("-0.36"), confidence=Decimal("0.9"),
+        )),
+        SimpleNamespace(fusion=SimpleNamespace(
+            valid=True, score=Decimal("0.29"), confidence=Decimal("0.4"),
+        )),
+        SimpleNamespace(fusion=SimpleNamespace(
+            valid=False, score=Decimal("0.9"), confidence=Decimal("1"),
+        )),
+    ]
+    result = audit_candidate_thresholds(records)
+    assert result["eligible_nonzero_scores"] == 4
+    assert result["candidate_count_by_threshold"] == {
+        "0.20": 3, "0.25": 2, "0.30": 1,
+    }
+    assert result["score_band_counts"]["(0,0.20)"] == 1
+    assert result["score_band_counts"]["(0.20,0.25)"] == 1
+    assert result["score_band_counts"]["(0.25,0.30)"] == 1
+    assert result["threshold_changes_candidate_count"] is True
+
+
+def test_candidate_threshold_audit_rejects_unsorted_or_duplicate_thresholds():
+    with pytest.raises(ValueError, match="unique and ascending"):
+        audit_candidate_thresholds((), thresholds=(Decimal("0.3"), Decimal("0.2")))
+    with pytest.raises(ValueError, match="unique and ascending"):
+        audit_candidate_thresholds((), thresholds=(Decimal("0.2"), Decimal("0.2")))
