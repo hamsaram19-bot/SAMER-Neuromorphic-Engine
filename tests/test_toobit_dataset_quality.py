@@ -107,3 +107,14 @@ def test_recent_window_reads_latest_pages_then_restores_chronological_order():
     assert rows[0]["open_time_ms"] == first
     assert rows[-1]["open_time_ms"] == last
     assert db.calls == [(0, 999), (1000, 1999), (2000, 2879)]
+
+
+def test_database_symbol_must_match_active_contract_metadata():
+    step = INTERVAL_MS["15m"]
+    last = 1_800_000_000_000 // step * step - step
+    first = last - (TARGET_CANDLES - 1) * step
+    with pytest.raises(ValueError, match="does not match active Toobit"):
+        validate_asset_rows(
+            _rows(first), asset="BTC", expected_last_open_time_ms=last,
+            expected_symbol="BTC-OTHER-USDT",
+        )
