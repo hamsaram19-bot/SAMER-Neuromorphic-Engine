@@ -30,4 +30,5 @@ jobs:
           SUPABASE_URL: https://gdtukzkgscijhxqscfjf.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GITHUB_SHA: ${{ github.sha }}
+          HOLDOUT_INITIALIZE: ${{ github.event_name == 'workflow_dispatch' }}
         run: python scripts/collect_prospective_holdout.py
