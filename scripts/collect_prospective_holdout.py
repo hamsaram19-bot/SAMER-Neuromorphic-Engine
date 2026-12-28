@@ -49,10 +49,14 @@ def main():
     step=INTERVAL_MS["15m"]
     start_open=((int(now.timestamp()*1000)+step-1)//step)*step
     db=DB(url,key)
-    db.request(MANIFEST,"POST",payload={"singleton":True,"freeze_commit_sha":commit,"config_sha256":config_hash,
-       "started_at":now.isoformat(),"start_open_time_ms":start_open,"assets":["TRX","XAU"],"interval":"15m","minimum_candles":672},
-       prefer="resolution=ignore-duplicates,return=minimal")
     manifest=db.request(MANIFEST,query="select=*&singleton=eq.true")
+    if not manifest:
+        if os.environ.get("HOLDOUT_INITIALIZE","").lower() != "true":
+            raise RuntimeError("holdout not initialized; run workflow_dispatch once to freeze the experiment")
+        db.request(MANIFEST,"POST",payload={"singleton":True,"freeze_commit_sha":commit,"config_sha256":config_hash,
+           "started_at":now.isoformat(),"start_open_time_ms":start_open,"assets":["TRX","XAU"],"interval":"15m","minimum_candles":672},
+           prefer="resolution=ignore-duplicates,return=minimal")
+        manifest=db.request(MANIFEST,query="select=*&singleton=eq.true")
     if not isinstance(manifest,list) or len(manifest)!=1:
         raise RuntimeError("holdout manifest missing or ambiguous")
     m=manifest[0]
