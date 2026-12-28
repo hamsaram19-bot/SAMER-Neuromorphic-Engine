@@ -146,3 +146,40 @@ def test_candidate_threshold_audit_separates_score_and_confidence_gates():
     assert result["gate_phase_counts"] == {"CANDIDATE": 2, "OBSERVE": 2}
     assert result["valid_channel_combinations"] == {"trend+volume": 3}
     assert result["threshold_changes_candidate_count"] is True
+
+
+
+def test_score_threshold_walk_forward_uses_same_folds_and_reports_cost_sensitivity():
+    result = evaluate_score_threshold_walk_forward(
+        make_candles(),
+        costs_bps=(Decimal("2"), Decimal("5")),
+        thresholds=(Decimal("0.25"), Decimal("0.65"), Decimal("0.80")),
+        warmup_bars=32,
+        test_window_bars=24,
+    )
+    assert result["method"] == "fixed_score_threshold_grid_on_identical_chronological_walk_forward_folds"
+    assert result["selection"].startswith("none")
+    assert result["model_promotion"] is False
+    assert result["execution_effect"] == "none_shadow_research_only"
+    assert result["minimum_confidence_fixed"] == "0.5"
+    assert result["volume_surge_ratio_fixed"] == "1.2"
+    assert set(result["thresholds"]) == {"0.25", "0.65", "0.80"}
+
+    fold_signatures = []
+    for threshold, scenario in result["thresholds"].items():
+        two_bps = scenario["cost_sensitivity_bps"]["2"]
+        five_bps = scenario["cost_sensitivity_bps"]["5"]
+        assert two_bps["fold_count"] == 3
+        assert five_bps["fold_count"] == 3
+        fold_signatures.append([
+            (fold["first_test_open_time_ms"], fold["last_test_open_time_ms"])
+            for fold in two_bps["folds"]
+        ])
+        assert [
+            (fold["first_test_open_time_ms"], fold["last_test_open_time_ms"])
+            for fold in five_bps["folds"]
+        ] == fold_signatures[-1]
+        cost_delta = Decimal(two_bps["total_net_bps"]) - Decimal(five_bps["total_net_bps"])
+        expected_delta = Decimal("3") * two_bps["candidates"]
+        assert abs(cost_delta - expected_delta) < Decimal("1e-20")
+    assert all(signature == fold_signatures[0] for signature in fold_signatures)
