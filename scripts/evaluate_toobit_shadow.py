@@ -19,7 +19,7 @@ from samer.neuromorphic.candle_benchmark import (
 from samer.neuromorphic.candle_replay import replay_candles_shadow
 from samer.neuromorphic.replay import ReplayConfig
 from samer.neuromorphic.candle_walk_forward import evaluate_candle_walk_forward
-from samer.neuromorphic.candle_diagnostics import evaluate_predeclared_sensitivity
+from samer.neuromorphic.candle_diagnostics import (\n    evaluate_predeclared_sensitivity, evaluate_score_threshold_walk_forward,\n)
 from samer.neuromorphic.walk_forward import WalkForwardConfig
 from scripts.validate_toobit_dataset import (
     ASSETS, INTERVAL, TARGET_CANDLES, SupabaseReadOnly,
@@ -106,6 +106,20 @@ def evaluate_asset(db, asset: str, server_time_ms: int, expected_symbol: str) ->
                 costs_bps=(Decimal("2"), Decimal("5")),
                 warmup_bars=32,
                 test_window_bars=96,
+            )
+            if asset in {"TRX", "XAU"} else None
+        ),
+        "score_threshold_walk_forward": (
+            evaluate_score_threshold_walk_forward(
+                report.candles,
+                costs_bps=(Decimal("2"), Decimal("5")),
+                thresholds=(
+                    Decimal("0.25"), Decimal("0.65"), Decimal("0.70"),
+                    Decimal("0.80"), Decimal("0.90"), Decimal("1.00"),
+                ),
+                warmup_bars=32,
+                test_window_bars=96,
+                minimum_confidence=Decimal("0.5"),
             )
             if asset in {"TRX", "XAU"} else None
         ),
