@@ -1,0 +1,57 @@
+from decimal import Decimal
+from types import SimpleNamespace
+
+import pytest
+
+from samer.market.historical_data import HistoricalCandle
+from samer.neuromorphic.candle_benchmark import (
+    ScoredObservation, build_benchmark_observations, score_observations,
+)
+
+
+def test_score_observations_charges_cost_and_reports_drawdown():
+    observations = (
+        ScoredObservation("uptrend", 1, Decimal("10")),
+        ScoredObservation("downtrend", -1, Decimal("5")),
+    )
+    result = score_observations(observations, round_trip_cost_bps=Decimal("2"))
+    assert result["observations"] == 2
+    assert result["wins_after_cost"] == 1
+    assert Decimal(result["total_net_bps"]) == Decimal("1")
+    assert Decimal(result["max_drawdown_bps"]) == Decimal("7")
+
+
+def test_score_observations_rejects_invalid_cost_and_signal():
+    with pytest.raises(ValueError):
+        score_observations((), round_trip_cost_bps=Decimal("-1"))
+    with pytest.raises(ValueError):
+        score_observations(
+            (ScoredObservation("range", 0, Decimal("1")),),
+            round_trip_cost_bps=Decimal("0"),
+        )
+
+
+def test_benchmark_signals_use_only_current_and_prior_candles():
+    candles = tuple(HistoricalCandle(
+        asset="BTC", symbol="BTC-SWAP-USDT", interval="15m",
+        open_time_ms=(i + 1) * 900000,
+        open=Decimal("100") + i, high=Decimal("101") + i,
+        low=Decimal("99") + i, close=Decimal("100") + i,
+        volume=Decimal("10"),
+    ) for i in range(40))
+    records = tuple(SimpleNamespace(
+        regime=SimpleNamespace(label="uptrend"),
+        gate=SimpleNamespace(phase="CANDIDATE"),
+        fusion=SimpleNamespace(score=Decimal("0.5")),
+    ) for _ in candles)
+    model, baseline = build_benchmark_observations(candles, records)
+    assert len(model) == 7
+    assert len(baseline) == 7
+    assert all(item.signal == 1 for item in model)
+    assert all(item.signal == 1 for item in baseline)
+    assert all(item.forward_return_bps > 0 for item in model)
+
+
+def test_benchmark_rejects_mismatched_replay_length():
+    with pytest.raises(ValueError, match="lengths"):
+        build_benchmark_observations((), (SimpleNamespace(),))
