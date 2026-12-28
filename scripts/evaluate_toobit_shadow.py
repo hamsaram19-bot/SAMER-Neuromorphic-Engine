@@ -19,7 +19,9 @@ from samer.neuromorphic.candle_benchmark import (
 from samer.neuromorphic.candle_replay import replay_candles_shadow
 from samer.neuromorphic.replay import ReplayConfig
 from samer.neuromorphic.candle_walk_forward import evaluate_candle_walk_forward
-from samer.neuromorphic.candle_diagnostics import (\n    evaluate_predeclared_sensitivity, evaluate_score_threshold_walk_forward,\n)
+from samer.neuromorphic.candle_diagnostics import (
+    evaluate_predeclared_sensitivity, evaluate_score_threshold_walk_forward,
+)
 from samer.neuromorphic.walk_forward import WalkForwardConfig
 from scripts.validate_toobit_dataset import (
     ASSETS, INTERVAL, TARGET_CANDLES, SupabaseReadOnly,
