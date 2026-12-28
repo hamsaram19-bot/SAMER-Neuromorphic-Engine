@@ -49,3 +49,23 @@ This separates three effects that must not be conflated:
 3. **Candidate score threshold:** whether the absolute fusion score reaches the selected threshold.
 
 In the 2026-12-28 manual benchmark, TRX had 721 confidence-eligible valid nonzero scores and XAU had 918. Their minimum absolute scores were approximately 0.6200 and 0.6253 respectively; consequently 0.20/0.25/0.30 all produced identical counts. This shows those three score thresholds were non-binding on that sample. The expanded threshold grid is diagnostic only: it does not change ReplayConfig defaults, production settings, or execution behavior.
+
+
+## Fixed score-threshold walk-forward comparison
+
+The TRX/XAU report now includes a separate chronological walk-forward grid at
+score floors 0.25 (current reference), 0.65, 0.70, 0.80, 0.90 and 1.00. Every
+threshold uses identical 32-bar warmup and 96-bar test-fold boundaries, the
+same Toobit candles, the same volume surge ratio (1.20), the same confidence
+floor (0.50), and both 2/5 bps assumed round-trip costs. Only the candidate
+score floor changes. Each threshold reports total candidates, win rate after
+cost, average gross/net bps, cumulative net bps, max drawdown, positive-fold
+count/ratio, median fold net, and individual fold metrics.
+
+This design answers whether stricter score selection improves results on
+matching chronological test segments, rather than merely reducing signal
+count. It is still retrospective: the rolling 30-day sample has already been
+reviewed, so even later folds are not an untouched prospective holdout. No
+threshold is automatically selected, no defaults are changed, and the result
+has no execution effect. Confidence remains fixed at 0.50 in this comparison;
+it is not being tuned alongside the score threshold.

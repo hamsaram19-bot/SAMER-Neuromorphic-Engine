@@ -159,6 +159,96 @@ def audit_candidate_thresholds(
         "note": "Score thresholds are applied to identical valid fusion scores; confidence eligibility is reported separately.",
     }
 
+
+THRESHOLD_WALK_FORWARD_GRID = (
+    Decimal("0.25"), Decimal("0.65"), Decimal("0.70"),
+    Decimal("0.80"), Decimal("0.90"), Decimal("1.00"),
+)
+
+
+def evaluate_score_threshold_walk_forward(
+    candles: Iterable[HistoricalCandle],
+    *,
+    costs_bps: tuple[Decimal, ...] = DEFAULT_COSTS_BPS,
+    thresholds: tuple[Decimal, ...] = THRESHOLD_WALK_FORWARD_GRID,
+    warmup_bars: int = 32,
+    test_window_bars: int = 96,
+    minimum_confidence: Decimal = Decimal("0.5"),
+) -> dict:
+    """Compare fixed score floors on identical chronological test folds.
+
+    Only candidate_threshold changes. Volume, confidence, evidence validity,
+    warmup, fold boundaries and cost scenarios remain fixed. This is a
+    retrospective walk-forward sensitivity on already-reviewed data, not an
+    untouched prospective holdout or a parameter-selection procedure.
+    """
+    events = tuple(candles)
+    if not events:
+        raise ValueError("candles must not be empty")
+    costs = tuple(Decimal(str(value)) for value in costs_bps)
+    floors = tuple(Decimal(str(value)) for value in thresholds)
+    confidence = Decimal(str(minimum_confidence))
+    if not costs or any(not value.is_finite() or value < 0 for value in costs):
+        raise ValueError("cost scenarios must be finite and non-negative")
+    if not floors or any(not value.is_finite() or not 0 <= value <= 1 for value in floors):
+        raise ValueError("score thresholds must be finite and between zero and one")
+    if tuple(sorted(set(floors))) != floors:
+        raise ValueError("score thresholds must be unique and ascending")
+    if not confidence.is_finite() or not 0 <= confidence <= 1:
+        raise ValueError("minimum confidence must be between zero and one")
+    if warmup_bars <= 0 or test_window_bars <= 0:
+        raise ValueError("walk-forward window sizes must be positive")
+
+    results = {}
+    for floor in floors:
+        cost_results = {}
+        replay = ReplayConfig(
+            volume_surge_ratio=Decimal("1.2"),
+            candidate_threshold=floor,
+            minimum_confidence=confidence,
+        )
+        for cost in costs:
+            report = evaluate_candle_walk_forward(
+                events,
+                config=WalkForwardConfig(
+                    warmup_bars=warmup_bars,
+                    test_window_bars=test_window_bars,
+                    round_trip_cost_bps=cost,
+                    replay=replay,
+                ),
+            )
+            cost_results[str(cost)] = _summarize(report)
+        results[str(floor)] = {
+            "configuration": {
+                "candidate_threshold": str(floor),
+                "volume_surge_ratio": "1.2",
+                "minimum_confidence": str(confidence),
+            },
+            "cost_sensitivity_bps": cost_results,
+        }
+
+    return {
+        "status": "completed",
+        "method": "fixed_score_threshold_grid_on_identical_chronological_walk_forward_folds",
+        "warmup_bars": warmup_bars,
+        "test_window_bars": test_window_bars,
+        "cost_scenarios_bps": [str(value) for value in costs],
+        "minimum_confidence_fixed": str(confidence),
+        "volume_surge_ratio_fixed": "1.2",
+        "thresholds": results,
+        "selection": "none; thresholds are compared, no winner is selected",
+        "model_promotion": False,
+        "execution_effect": "none_shadow_research_only",
+        "limitations": [
+            "The same previously reviewed 30-day sample is reused; this is not an untouched holdout.",
+            "Only candidate score threshold varies; confidence stays fixed at 0.5 and volume surge at 1.2.",
+            "One next-15m close-to-close interval; not executable fills.",
+            "2/5 bps are sensitivity assumptions, not verified Toobit fees or slippage.",
+            "Funding, spread, market impact, latency, liquidation and portfolio exposure are excluded.",
+            "No parameter fitting, model training, persistence, promotion or live execution occurs.",
+        ],
+    }
+
 def evaluate_predeclared_sensitivity(
     candles: Iterable[HistoricalCandle],
     *,
