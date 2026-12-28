@@ -185,7 +185,14 @@ def evaluate_predeclared_sensitivity(
     threshold_audit_records = replay_candles_shadow(
         events, config=ReplayConfig(volume_surge_ratio=Decimal("1.2"), candidate_threshold=Decimal("0")),
     )
-    threshold_audit = audit_candidate_thresholds(\n        threshold_audit_records,\n        thresholds=(\n            Decimal("0.20"), Decimal("0.25"), Decimal("0.30"),\n            Decimal("0.50"), Decimal("0.60"), Decimal("0.65"),\n            Decimal("0.70"), Decimal("0.80"), Decimal("0.90"), Decimal("1.00"),\n        ),\n    )
+    threshold_audit = audit_candidate_thresholds(
+        threshold_audit_records,
+        thresholds=(
+            Decimal("0.20"), Decimal("0.25"), Decimal("0.30"),
+            Decimal("0.50"), Decimal("0.60"), Decimal("0.65"),
+            Decimal("0.70"), Decimal("0.80"), Decimal("0.90"), Decimal("1.00"),
+        ),
+    )
 
     results = {}
     for name, parameters in PREDECLARED_VARIANTS.items():
