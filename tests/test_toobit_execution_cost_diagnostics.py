@@ -51,7 +51,7 @@ def test_fee_modes_directional_funding_and_score_buckets():
 def test_funding_positive_rate_charges_long_and_credits_short():
     candles, records = make_stream()
     # Both directions span the same settlement; positive rate charges longs.
-    settle = 31 * 900_000 + 1
+    settle = 32 * 900_000 + 1
     funding = [{"id": "f1", "symbol": "TRX-SWAP-USDT", "settleTime": str(settle),
                 "settleRate": "0.001", "period": "8H", "fundingType": 0}]
     result = evaluate_toobit_execution_costs(candles, records, funding, horizons=(2,), delays=(0,))
