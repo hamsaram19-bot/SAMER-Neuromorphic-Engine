@@ -88,3 +88,7 @@ Historical-data foundation: public Toobit USDT-M kline retrieval is metadata-gat
 - The 36-configuration shared search retained the baseline and failed its acceptance gate; the final 30% holdout was negative on all five assets at 5/10/20 bps assumptions. No model or live settings were promoted.
 
 See [Binance historical data](docs/BINANCE_HISTORICAL_DATA.md), [baseline Walk-Forward results](docs/BINANCE_WALK_FORWARD.md), [signal calibration protocol](docs/BINANCE_SIGNAL_CALIBRATION.md), and the `scripts/calibrate_binance_signal.py` runner.
+
+## Targeted Toobit shadow diagnostics
+
+The read-only Toobit shadow workflow additionally evaluates predeclared walk-forward sensitivity variants for TRX and XAU (volume-confirmation and candidate-score thresholds) at 2/5 bps assumptions. It reports fold stability and candidate coverage without selecting or promoting a configuration. See [targeted diagnostics](docs/TOOBIT_TARGETED_DIAGNOSTICS.md). No orders or database writes occur.
