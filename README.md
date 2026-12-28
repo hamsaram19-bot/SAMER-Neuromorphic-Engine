@@ -91,4 +91,4 @@ See [Binance historical data](docs/BINANCE_HISTORICAL_DATA.md), [baseline Walk-F
 
 ## Targeted Toobit shadow diagnostics
 
-The read-only Toobit shadow workflow additionally evaluates predeclared walk-forward sensitivity variants for TRX and XAU (volume-confirmation and candidate-score thresholds) at 2/5 bps assumptions. It reports fold stability and candidate coverage without selecting or promoting a configuration. See [targeted diagnostics](docs/TOOBIT_TARGETED_DIAGNOSTICS.md). No orders or database writes occur.
+The read-only Toobit shadow workflow additionally evaluates predeclared walk-forward sensitivity variants for TRX and XAU (volume-confirmation and candidate-score thresholds) at 2/5 bps assumptions. It reports fold stability and candidate coverage without selecting or promoting a configuration. See [targeted diagnostics](docs/TOOBIT_TARGETED_DIAGNOSTICS.md) and the [prospective holdout protocol](docs/PROSPECTIVE_SHADOW_HOLDOUT_PROTOCOL.md). The report also audits whether candidate-score thresholds actually change candidate counts. No orders or database writes occur.
