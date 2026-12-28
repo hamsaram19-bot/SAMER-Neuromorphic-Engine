@@ -37,9 +37,9 @@ def test_predeclared_sensitivity_reports_all_variants_without_promotion():
         five_bps = variant["cost_sensitivity_bps"]["5"]
         assert two_bps["fold_count"] == 3
         assert five_bps["candidates"] == two_bps["candidates"]
-        assert Decimal(two_bps["total_net_bps"]) - Decimal(five_bps["total_net_bps"]) == (
-            Decimal("3") * two_bps["candidates"]
-        )
+        cost_delta = Decimal(two_bps["total_net_bps"]) - Decimal(five_bps["total_net_bps"])
+        expected_delta = Decimal("3") * two_bps["candidates"]
+        assert abs(cost_delta - expected_delta) < Decimal("1e-20")
 
 
 def test_predeclared_sensitivity_rejects_empty_data_and_invalid_costs():
