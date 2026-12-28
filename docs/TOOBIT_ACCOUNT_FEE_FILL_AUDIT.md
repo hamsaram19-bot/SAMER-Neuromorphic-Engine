@@ -22,7 +22,7 @@ Do not paste credentials into chat, source code, workflow YAML, logs, or PR comm
 
 ## Window and completeness
 
-The script audits the trailing 30 days for TRX and XAU. Each API request is capped at Toobit's documented maximum of 1,000 fills. If exactly 1,000 rows are returned, the report marks that symbol as potentially truncated; it must not be interpreted as a complete history until cursor pagination is performed and validated.
+The script audits the trailing 30 days for TRX and XAU. Each API request is capped at Toobit's documented maximum of 1,000 fills. The runner advances through the documented `fromId` trade-ID cursor, deduplicates IDs, requires valid IDs, and stops only after a short page. It fails closed if the cursor does not advance or the 100-page safety ceiling is reached. The Toobit endpoint documentation lists `fromId` / `toId` but does not fully specify cursor inclusivity or ordering; the account run must validate that the returned IDs progress monotonically before its output is treated as complete. Exchange history-retention limits remain separate from page completeness.
 
 The script reports:
 - account-specific opening/closing maker/taker fee rates, in raw rate and basis points;
@@ -31,7 +31,7 @@ The script reports:
 - effective commission basis points from the fill notional;
 - counts of fills whose commission asset is not USDT.
 
-Non-USDT commission assets are counted but not converted. Realized PnL is the sum of the exchange's per-fill `realizedPnl` field and is not a full account equity reconciliation. Funding payments, transfers, insurance/liquidation adjustments and other balance flows require a separate account-ledger audit.
+Non-USDT commission assets are counted but not converted. Realized PnL is the sum of the exchange's per-fill `realizedPnl` field and is not a full account equity reconciliation. Funding payments, transfers, insurance/liquidation adjustments and other balance flows require a separate account-ledger audit. Funding payments, transfers, insurance/liquidation adjustments and other balance flows require a separate account-ledger audit.
 
 ## Running
 
