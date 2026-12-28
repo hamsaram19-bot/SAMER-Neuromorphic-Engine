@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from samer.exchange.toobit import ToobitReadOnlyClient
 from samer.neuromorphic.candle_benchmark import (
     build_benchmark_observations, score_observations,
+    score_observations_by_regime,
 )
 from samer.neuromorphic.candle_replay import replay_candles_shadow
 from samer.neuromorphic.replay import ReplayConfig
@@ -58,6 +59,14 @@ def evaluate_asset(db, asset: str, server_time_ms: int, expected_symbol: str) ->
             ),
         }
 
+    regime_cost_sensitivity = {}
+    for cost in COST_SCENARIOS_BPS:
+        by_regime = score_observations_by_regime(
+            model_obs, baseline_obs, round_trip_cost_bps=cost,
+        )
+        for regime, metrics in by_regime.items():
+            regime_cost_sensitivity.setdefault(regime, {})[str(cost)] = metrics
+
     walk = evaluate_candle_walk_forward(
         report.candles,
         config=WalkForwardConfig(
@@ -80,6 +89,7 @@ def evaluate_asset(db, asset: str, server_time_ms: int, expected_symbol: str) ->
         "momentum_baseline_candidate_count": len(baseline_obs),
         "regime_counts_including_warmup": dict(sorted(regime_counts.items())),
         "cost_sensitivity_bps": scenarios,
+        "by_regime_cost_sensitivity_bps": regime_cost_sensitivity,
         "walk_forward_2bps": {
             "holding_period": walk.holding_period,
             "metrics": {

@@ -79,3 +79,28 @@ def build_benchmark_observations(candles, records):
                 forward,
             ))
     return tuple(model), tuple(momentum)
+
+
+def score_observations_by_regime(
+    model_observations: Iterable[ScoredObservation],
+    baseline_observations: Iterable[ScoredObservation],
+    *,
+    round_trip_cost_bps: Decimal,
+) -> dict:
+    """Score model and baseline separately within each observed market regime."""
+    model_items = tuple(model_observations)
+    baseline_items = tuple(baseline_observations)
+    regimes = sorted({item.regime for item in model_items + baseline_items})
+    results = {}
+    for regime in regimes:
+        model = tuple(item for item in model_items if item.regime == regime)
+        baseline = tuple(item for item in baseline_items if item.regime == regime)
+        results[regime] = {
+            "neuromorphic": score_observations(
+                model, round_trip_cost_bps=round_trip_cost_bps,
+            ),
+            "previous_candle_momentum_baseline": score_observations(
+                baseline, round_trip_cost_bps=round_trip_cost_bps,
+            ),
+        }
+    return results
