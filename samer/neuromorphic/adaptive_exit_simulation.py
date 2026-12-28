@@ -126,7 +126,12 @@ def _simulate_one(candles, signal_index: int, sign: int, atr: Decimal,
             # Conservative OHLC ordering: existing stop is tested before target.
             stop_hit = bar.low <= stop if sign > 0 else bar.high >= stop
             if stop_hit:
-                exit_price = stop
+                # A gap beyond the stop is filled at the worse bar open, not at
+                # the unattainable stop trigger price.
+                if sign > 0:
+                    exit_price = min(stop, bar.open)
+                else:
+                    exit_price = max(stop, bar.open)
                 realized_gross += remaining * Decimal(sign) * (exit_price - entry) / entry * BPS
                 remaining = ZERO
                 exit_reason = "stop"
