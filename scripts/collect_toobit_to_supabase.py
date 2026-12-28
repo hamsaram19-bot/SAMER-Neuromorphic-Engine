@@ -172,7 +172,10 @@ def collect_asset(client, db: SupabaseREST, asset: str, server_time_ms: int) -> 
         }
 
     # Backfill older candles before the current database floor. This is safe
-    # because the primary key makes the operation idempotent.
+    # because the primary key makes the operation idempotent. Do not return
+    # here: the same run must also catch up any newly closed candles.
+    backfilled_count = 0
+    backfill_coverage = None
     if earliest is not None and earliest > target_start:
         backfill_end = earliest - step
         backfill = _fetch_backward_pages(client, asset, symbol, target_start, backfill_end)
@@ -181,26 +184,27 @@ def collect_asset(client, db: SupabaseREST, asset: str, server_time_ms: int) -> 
             if report.last_open_time_ms != backfill_end:
                 raise ValueError("historical backfill does not join the existing database range")
             db.upsert(_db_rows(report, datetime.now(timezone.utc).isoformat()))
-            return {
-                "status": "backfilled",
-                "asset": asset,
-                "symbol": symbol,
-                "appended_count": len(report.candles),
-                "first_open_time_ms": report.first_open_time_ms,
-                "last_open_time_ms": report.last_open_time_ms,
-                "coverage": "requested_window" if report.first_open_time_ms == target_start else "exchange_retention_limited",
-            }
-        # No older candles are exposed by the exchange; continue normal live
-        # collection without inventing or deleting historical data.
+            backfilled_count = len(report.candles)
+            backfill_coverage = (
+                "requested_window" if report.first_open_time_ms == target_start
+                else "exchange_retention_limited"
+            )
+        # If no older candles are exposed, continue normal live collection.
 
     start = previous + step
     if start > last_closed:
         return {
-            "status": "up_to_date",
+            "status": "backfilled" if backfilled_count else "up_to_date",
             "asset": asset,
-            "appended_count": 0,
+            "appended_count": backfilled_count,
+            "backfilled_count": backfilled_count,
+            "incremental_count": 0,
             "last_open_time_ms": previous,
-            "coverage": "exchange_retention_limited" if earliest is not None and earliest > target_start else "requested_window",
+            "coverage": backfill_coverage or (
+                "exchange_retention_limited"
+                if earliest is not None and earliest > target_start
+                else "requested_window"
+            ),
             "historical_gap_candles": max(0, (earliest - target_start) // step) if earliest is not None else 0,
         }
     expected = (last_closed - start) // step + 1
@@ -218,14 +222,25 @@ def collect_asset(client, db: SupabaseREST, asset: str, server_time_ms: int) -> 
         raise ValueError("incremental candle range is incomplete or contains gaps")
     records = _db_rows(report, datetime.now(timezone.utc).isoformat())
     db.upsert(records)
+    incremental_count = len(records)
+    total_appended = backfilled_count + incremental_count
     return {
-        "status": "appended",
+        "status": "backfilled_and_appended" if backfilled_count else "appended",
         "asset": asset,
         "symbol": symbol,
-        "appended_count": len(records),
-        "first_open_time_ms": report.first_open_time_ms,
+        "appended_count": total_appended,
+        "backfilled_count": backfilled_count,
+        "incremental_count": incremental_count,
+        "first_open_time_ms": (
+            target_start if backfilled_count and backfill_coverage == "requested_window"
+            else report.first_open_time_ms
+        ),
         "last_open_time_ms": report.last_open_time_ms,
-        "coverage": "requested_window" if earliest is not None and earliest <= target_start else "exchange_retention_limited",
+        "coverage": backfill_coverage or (
+            "requested_window"
+            if earliest is not None and earliest <= target_start
+            else "exchange_retention_limited"
+        ),
     }
 
 
