@@ -104,3 +104,58 @@ def score_observations_by_regime(
             ),
         }
     return results
+
+
+
+def assess_regime_robustness(
+    by_regime_cost_sensitivity: dict,
+    *,
+    min_observations: int = 30,
+) -> dict:
+    """Label regime evidence for research review; never creates execution rules.
+
+    A regime is considered cost-robust only when its model net return is positive
+    at both 2 and 5 bps. Small samples remain inconclusive. The baseline is
+    reported as context, not used to authorize or block trading.
+    """
+    if min_observations < 1:
+        raise ValueError("min_observations must be positive")
+    assessments = {}
+    for regime, scenarios in sorted(by_regime_cost_sensitivity.items()):
+        at_2 = scenarios.get("2", {}).get("neuromorphic", {})
+        at_5 = scenarios.get("5", {}).get("neuromorphic", {})
+        baseline_2 = scenarios.get("2", {}).get(
+            "previous_candle_momentum_baseline", {}
+        )
+        count_2 = int(at_2.get("observations", 0))
+        count_5 = int(at_5.get("observations", 0))
+        net_2 = Decimal(str(at_2.get("total_net_bps", "0")))
+        net_5 = Decimal(str(at_5.get("total_net_bps", "0")))
+        baseline_net_2 = Decimal(str(baseline_2.get("total_net_bps", "0")))
+        if min(count_2, count_5) < min_observations:
+            status = "insufficient_sample"
+            reason = "Not enough model observations for a regime assessment."
+        elif net_2 > 0 and net_5 > 0:
+            status = "cost_robust_positive"
+            reason = "Positive model net return at both 2 and 5 bps assumptions."
+        elif net_2 > 0 and net_5 <= 0:
+            status = "cost_sensitive"
+            reason = "Positive at 2 bps but not at 5 bps; sensitive to execution costs."
+        elif net_2 <= 0 and net_5 <= 0:
+            status = "negative_in_sample"
+            reason = "Non-positive model net return at both 2 and 5 bps assumptions."
+        else:
+            status = "mixed"
+            reason = "Cost scenarios disagree; retain for further investigation."
+        assessments[regime] = {
+            "status": status,
+            "reason": reason,
+            "model_observations": count_2,
+            "model_total_net_bps_at_2": str(net_2),
+            "model_total_net_bps_at_5": str(net_5),
+            "baseline_total_net_bps_at_2": str(baseline_net_2),
+            "beats_momentum_baseline_at_2bps": net_2 > baseline_net_2,
+            "minimum_observations_required": min_observations,
+            "execution_effect": "none_shadow_research_only",
+        }
+    return assessments
