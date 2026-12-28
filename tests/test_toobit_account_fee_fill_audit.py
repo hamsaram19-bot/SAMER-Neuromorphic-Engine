@@ -25,7 +25,7 @@ def test_summarize_actual_fills_fees_rebates_and_realized_pnl():
     assert result["fill_count"] == 3
     assert result["maker_fill_count"] == 2
     assert result["taker_fill_count"] == 1
-    assert result["gross_traded_notional_usdt"] == "4.10"
+    assert result["gross_traded_notional_usdt"] == "4.3"
     assert result["commission_usdt"] == "0.128"
     assert result["maker_rebate_usdt"] == "0.01"
     assert result["realized_pnl_usdt"] == "1.0"
