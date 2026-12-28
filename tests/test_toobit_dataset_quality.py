@@ -83,3 +83,27 @@ def test_invalid_ohlc_is_rejected():
     rows[50]["high"] = "98"
     with pytest.raises(ValueError, match="inconsistent OHLC"):
         validate_asset_rows(rows, asset="BTC", expected_last_open_time_ms=last)
+
+
+def test_recent_window_reads_latest_pages_then_restores_chronological_order():
+    from scripts.validate_toobit_dataset import SupabaseReadOnly
+
+    step = INTERVAL_MS["15m"]
+    last = 1_800_000_000_000 // step * step - step
+    first = last - (TARGET_CANDLES - 1) * step
+    newest_first = list(reversed(_rows(first)))
+
+    class FakeDatabase(SupabaseReadOnly):
+        def __init__(self):
+            self.calls = []
+
+        def page(self, asset, start, end):
+            self.calls.append((start, end))
+            return newest_first[start:end + 1]
+
+    db = FakeDatabase()
+    rows = db.recent_window("BTC")
+    assert len(rows) == TARGET_CANDLES
+    assert rows[0]["open_time_ms"] == first
+    assert rows[-1]["open_time_ms"] == last
+    assert db.calls == [(0, 999), (1000, 1999), (2000, 2879)]
