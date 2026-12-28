@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from scripts.collect_toobit_to_supabase import collect_asset
+from scripts.collect_toobit_to_supabase import BOOTSTRAP_CANDLES, collect_asset
 from samer.market.historical_data import INTERVAL_MS
 
 
@@ -42,22 +42,23 @@ def _row(ts):
     return [ts, "100", "102", "99", "101", "12", "0", "1212", "42"]
 
 
-def test_bootstrap_paginates_two_months_and_persists_all_rows():
+def test_bootstrap_paginates_30_days_and_persists_all_rows():
+    assert BOOTSTRAP_CANDLES == 30 * 24 * 4
     step = INTERVAL_MS["15m"]
     server_time = 1_800_000_000_000
     last_closed = (server_time // step) * step - step
-    first = last_closed - 5759 * step
-    rows = [_row(first + i * step) for i in range(5760)]
+    first = last_closed - (BOOTSTRAP_CANDLES - 1) * step
+    rows = [_row(first + i * step) for i in range(BOOTSTRAP_CANDLES)]
     client = FakeToobit(rows)
     db = FakeSupabase()
 
     result = collect_asset(client, db, "BTC", server_time)
 
     assert result["status"] == "bootstrapped"
-    assert result["appended_count"] == 5760
+    assert result["appended_count"] == BOOTSTRAP_CANDLES
     assert result["coverage"] == "requested_window"
-    assert len(db.inserted) == 5760
-    assert len(client.calls) == 6
+    assert len(db.inserted) == BOOTSTRAP_CANDLES
+    assert len(client.calls) == 3
     assert db.latest == last_closed
 
 
@@ -77,23 +78,22 @@ def test_incremental_run_only_fetches_new_closed_candle():
     assert db.latest == last_closed
 
 
-
-def test_existing_latest_1000_rows_are_backfilled_from_older_pages():
+def test_existing_latest_1000_rows_are_backfilled_to_30_day_window():
     step = INTERVAL_MS["15m"]
     server_time = 1_800_000_000_000
     last_closed = (server_time // step) * step - step
-    first = last_closed - 5759 * step
-    all_rows = [_row(first + i * step) for i in range(5760)]
-    existing_earliest = first + 4760 * step
+    first = last_closed - (BOOTSTRAP_CANDLES - 1) * step
+    all_rows = [_row(first + i * step) for i in range(BOOTSTRAP_CANDLES)]
+    existing_earliest = first + 1880 * step
     client = FakeToobit(all_rows)
     db = FakeSupabase(latest=last_closed, earliest=existing_earliest)
 
     result = collect_asset(client, db, "BTC", server_time)
 
     assert result["status"] == "backfilled"
-    assert result["appended_count"] == 4760
+    assert result["appended_count"] == 1880
     assert result["coverage"] == "requested_window"
-    assert len(client.calls) == 5
+    assert len(client.calls) == 2
     assert db.earliest == first
     assert db.latest == last_closed
 
@@ -110,5 +110,5 @@ def test_existing_rows_report_exchange_retention_limit_when_no_older_data():
 
     assert result["status"] == "up_to_date"
     assert result["coverage"] == "exchange_retention_limited"
-    assert result["historical_gap_candles"] == 4760
+    assert result["historical_gap_candles"] == 1880
     assert db.inserted == []
