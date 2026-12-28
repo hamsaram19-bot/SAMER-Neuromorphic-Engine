@@ -114,6 +114,7 @@ def _simulate_one(candles, signal_index: int, sign: int, atr: Decimal,
     partial_taken = False
     favorable_extreme = entry
     exit_reason = "time"
+    actual_exit_index = last_index
     exit_price = candles[last_index].close
 
     if policy["kind"] == "fixed":
@@ -129,6 +130,7 @@ def _simulate_one(candles, signal_index: int, sign: int, atr: Decimal,
                 realized_gross += remaining * Decimal(sign) * (exit_price - entry) / entry * BPS
                 remaining = ZERO
                 exit_reason = "stop"
+                actual_exit_index = index
                 break
 
             if target is not None:
@@ -138,6 +140,7 @@ def _simulate_one(candles, signal_index: int, sign: int, atr: Decimal,
                     realized_gross += remaining * Decimal(sign) * (exit_price - entry) / entry * BPS
                     remaining = ZERO
                     exit_reason = "target"
+                    actual_exit_index = index
                     break
 
             if first_target is not None and not partial_taken:
@@ -162,14 +165,14 @@ def _simulate_one(candles, signal_index: int, sign: int, atr: Decimal,
             if exit_reason == "time":
                 exit_reason = "time_after_partial" if partial_taken else "time"
 
-    exit_time_ms = candles[last_index].open_time_ms + 900_000
+    exit_time_ms = candles[actual_exit_index].open_time_ms + 900_000
     entry_time_ms = candles[entry_index].open_time_ms
     funding_cost = _funding_cost(funding, symbol, sign, entry_time_ms, exit_time_ms)
     return {
         "gross_bps": realized_gross,
         "funding_cost_bps": funding_cost,
         "exit_reason": exit_reason,
-        "bars_held": last_index - entry_index + 1,
+        "bars_held": actual_exit_index - entry_index + 1,
         "partial_taken": partial_taken,
         "signal_index": signal_index,
     }
