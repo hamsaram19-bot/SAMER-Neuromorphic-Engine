@@ -7,6 +7,7 @@ from typing import Iterable
 from samer.market.historical_data import HistoricalCandle
 from samer.neuromorphic.candle_walk_forward import evaluate_candle_walk_forward
 from samer.neuromorphic.replay import ReplayConfig
+from samer.neuromorphic.candle_replay import replay_candles_shadow
 from samer.neuromorphic.walk_forward import WalkForwardConfig
 
 
@@ -59,6 +60,60 @@ def _summarize(report) -> dict:
     }
 
 
+
+def audit_candidate_thresholds(
+    records: Iterable[object],
+    *,
+    thresholds: tuple[Decimal, ...] = (
+        Decimal("0.20"), Decimal("0.25"), Decimal("0.30"),
+    ),
+    minimum_confidence: Decimal = Decimal("0.5"),
+) -> dict:
+    """Measure how the gate threshold changes selection on identical replay scores.
+
+    Replays should be generated with candidate_threshold=0 so this audit sees
+    the same underlying fusion scores for every tested threshold.
+    """
+    values = tuple(Decimal(str(value)) for value in thresholds)
+    confidence_floor = Decimal(str(minimum_confidence))
+    if not values or any(not value.is_finite() or not 0 <= value <= 1 for value in values):
+        raise ValueError("candidate thresholds must be finite and between zero and one")
+    if not confidence_floor.is_finite() or not 0 <= confidence_floor <= 1:
+        raise ValueError("minimum confidence must be between zero and one")
+    if tuple(sorted(set(values))) != values:
+        raise ValueError("candidate thresholds must be unique and ascending")
+
+    scores = []
+    for record in records:
+        fusion = record.fusion
+        score = Decimal(str(fusion.score))
+        confidence = Decimal(str(fusion.confidence))
+        if fusion.valid and score != 0 and confidence >= confidence_floor:
+            scores.append(abs(score))
+
+    counts = {
+        str(threshold): sum(score >= threshold for score in scores)
+        for threshold in values
+    }
+    bands = {}
+    previous = Decimal("0")
+    for threshold in values:
+        bands[f"({previous},{threshold})"] = sum(
+            previous <= score < threshold for score in scores
+        )
+        previous = threshold
+    return {
+        "eligible_nonzero_scores": len(scores),
+        "minimum_absolute_score": str(min(scores)) if scores else None,
+        "maximum_absolute_score": str(max(scores)) if scores else None,
+        "candidate_count_by_threshold": counts,
+        "score_band_counts": bands,
+        "threshold_changes_candidate_count": len(set(counts.values())) > 1,
+        "minimum_confidence": str(confidence_floor),
+        "note": "Counts use identical fusion scores; confidence and fusion validity are held constant.",
+    }
+
+
 def evaluate_predeclared_sensitivity(
     candles: Iterable[HistoricalCandle],
     *,
@@ -81,6 +136,11 @@ def evaluate_predeclared_sensitivity(
         raise ValueError("cost scenarios must be finite and non-negative")
     if warmup_bars <= 0 or test_window_bars <= 0:
         raise ValueError("walk-forward window sizes must be positive")
+
+    threshold_audit_records = replay_candles_shadow(
+        events, config=ReplayConfig(volume_surge_ratio=Decimal("1.2"), candidate_threshold=Decimal("0")),
+    )
+    threshold_audit = audit_candidate_thresholds(threshold_audit_records)
 
     results = {}
     for name, parameters in PREDECLARED_VARIANTS.items():
@@ -112,6 +172,7 @@ def evaluate_predeclared_sensitivity(
         "test_window_bars": test_window_bars,
         "cost_scenarios_bps": [str(value) for value in costs],
         "variants": results,
+        "candidate_threshold_audit": threshold_audit,
         "selection": "none; no winner is selected or promoted",
         "model_promotion": False,
         "execution_effect": "none_shadow_research_only",
