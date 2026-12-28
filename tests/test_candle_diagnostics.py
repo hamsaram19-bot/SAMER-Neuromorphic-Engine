@@ -32,6 +32,7 @@ def test_predeclared_sensitivity_reports_all_variants_without_promotion():
     assert result["selection"].startswith("none")
     assert result["model_promotion"] is False
     assert result["execution_effect"] == "none_shadow_research_only"
+    assert "candidate_threshold_audit" in result
     for variant in result["variants"].values():
         assert set(variant["cost_sensitivity_bps"]) == {"2", "5"}
         two_bps = variant["cost_sensitivity_bps"]["2"]
