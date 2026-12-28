@@ -9,14 +9,15 @@ from samer.neuromorphic.adaptive_exit_simulation import (
 )
 
 
-def stream(count=45, signal_indices=(30, 32)):
+def stream(count=45, signal_indices=(30, 32), spike_index=None):
     candles, records = [], []
     for i in range(count):
         price = Decimal("100")
+        high = price + (Decimal("3") if i == spike_index else Decimal("1"))
         candles.append(HistoricalCandle(
             asset="TRX", symbol="TRX-SWAP-USDT", interval="15m",
             open_time_ms=i * 900_000, open=price,
-            high=price + Decimal("1"), low=price - Decimal("1"),
+            high=high, low=price - Decimal("1"),
             close=price + Decimal("0.1"), volume=Decimal("10"),
         ))
         score = Decimal("0.8") if i in signal_indices else Decimal("0")
@@ -42,7 +43,7 @@ def test_exit_simulation_is_read_only_and_compares_all_policies():
 
 
 def test_staged_exit_records_partial_profit_and_adverse_funding_only():
-    candles, records = stream(signal_indices=(30,))
+    candles, records = stream(signal_indices=(30,), spike_index=31)
     events = [
         {"symbol": "TRX-SWAP-USDT", "settleTime": 31 * 900_000 + 1,
          "settleRate": "0.001", "id": "fund-1"},
@@ -54,7 +55,8 @@ def test_staged_exit_records_partial_profit_and_adverse_funding_only():
     )
     report = result["policies"]["staged_50pct_1r_trailing"]["overall"]["maker_maker"]
     assert report["trades"] == 1
-    assert Decimal(report["average_funding_cost_bps"]) >= 0
+    assert report["partial_exit_trades"] == 1
+    assert Decimal(report["average_funding_cost_bps"]) > 0
     assert result["safety"]["execution_effect"] == "none_research_only"
 
 
