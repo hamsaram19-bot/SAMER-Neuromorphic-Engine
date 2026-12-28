@@ -60,7 +60,7 @@ def test_internal_gap_is_rejected():
     del rows[100]
     rows.append({
         "asset": "BTC", "symbol": "BTC-SWAP-USDT", "interval": "15m",
-        "open_time_ms": last, "open": "100", "high": "102", "low": "99",
+        "open_time_ms": last + step, "open": "100", "high": "102", "low": "99",
         "close": "101", "volume": "12", "quote_volume": "1212", "trades": 42,
     })
     with pytest.raises(ValueError, match="internal gap"):
