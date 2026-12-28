@@ -6,6 +6,7 @@ import pytest
 from samer.market.historical_data import HistoricalCandle
 from samer.neuromorphic.candle_diagnostics import (
     PREDECLARED_VARIANTS, audit_candidate_thresholds, evaluate_predeclared_sensitivity,
+    evaluate_score_threshold_walk_forward,
 )
 
 
