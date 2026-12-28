@@ -12,13 +12,13 @@ from samer.neuromorphic.candle_benchmark import (
 def test_score_observations_charges_cost_and_reports_drawdown():
     observations = (
         ScoredObservation("uptrend", 1, Decimal("10")),
-        ScoredObservation("downtrend", -1, Decimal("-5")),
+        ScoredObservation("downtrend", -1, Decimal("5")),
     )
     result = score_observations(observations, round_trip_cost_bps=Decimal("2"))
     assert result["observations"] == 2
     assert result["wins_after_cost"] == 1
-    assert Decimal(result["total_net_bps"]) == Decimal("8")
-    assert Decimal(result["max_drawdown_bps"]) == Decimal("3")
+    assert Decimal(result["total_net_bps"]) == Decimal("1")
+    assert Decimal(result["max_drawdown_bps"]) == Decimal("7")
 
 
 def test_score_observations_rejects_invalid_cost_and_signal():
