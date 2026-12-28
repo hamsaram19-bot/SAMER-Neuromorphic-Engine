@@ -92,8 +92,31 @@ def test_existing_latest_1000_rows_are_backfilled_to_30_day_window():
 
     assert result["status"] == "backfilled"
     assert result["appended_count"] == 1880
+    assert result["backfilled_count"] == 1880
+    assert result["incremental_count"] == 0
     assert result["coverage"] == "requested_window"
     assert len(client.calls) == 2
+    assert db.earliest == first
+    assert db.latest == last_closed
+
+
+def test_backfill_also_appends_newly_closed_candle_in_same_run():
+    step = INTERVAL_MS["15m"]
+    server_time = 1_800_000_000_000
+    last_closed = (server_time // step) * step - step
+    first = last_closed - (BOOTSTRAP_CANDLES - 1) * step
+    all_rows = [_row(first + i * step) for i in range(BOOTSTRAP_CANDLES)]
+    existing_earliest = first + 1880 * step
+    client = FakeToobit(all_rows)
+    db = FakeSupabase(latest=last_closed - step, earliest=existing_earliest)
+
+    result = collect_asset(client, db, "BTC", server_time)
+
+    assert result["status"] == "backfilled_and_appended"
+    assert result["backfilled_count"] == 1880
+    assert result["incremental_count"] == 1
+    assert result["appended_count"] == 1881
+    assert len(client.calls) == 3
     assert db.earliest == first
     assert db.latest == last_closed
 
