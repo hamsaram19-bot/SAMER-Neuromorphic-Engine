@@ -1,0 +1,25 @@
+{
+  "assets": [
+    "TRX",
+    "XAU"
+  ],
+  "interval": "15m",
+  "minimum_candles": 672,
+  "thresholds": [
+    "0.25",
+    "0.65",
+    "0.70",
+    "0.80",
+    "0.90",
+    "1.00"
+  ],
+  "minimum_confidence": "0.5",
+  "volume_surge_ratio": "1.2",
+  "warmup_bars": 32,
+  "test_window_bars": 96,
+  "costs_bps": [
+    "2",
+    "5"
+  ],
+  "evaluation_policy": "single_run_after_complete"
+}
