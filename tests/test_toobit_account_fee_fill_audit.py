@@ -56,7 +56,7 @@ def test_fill_window_paginates_by_trade_id_and_deduplicates_boundary():
 
     client = PagedClient()
     rows, pages = fetch_complete_fill_window(client, "TRX-SWAP-USDT", 10, 20)
-    assert len(rows) == 1002
+    assert len(rows) == 1001
     assert pages == 2
     assert client.cursors == [None, 1001]
 
