@@ -16,6 +16,36 @@ from samer.exchange.toobit_account_audit import ToobitAccountAuditClient
 ASSETS = ("TRX", "XAU")
 WINDOW_MS = 30 * 24 * 60 * 60 * 1000
 MAX_FILLS = 1000
+MAX_PAGES = 100
+
+
+def fetch_complete_fill_window(client, symbol: str, start_time_ms: int, end_time_ms: int) -> tuple[list[dict], int]:
+    """Fetch a bounded window using the documented trade-ID cursor; fail closed on ambiguity."""
+    rows_by_id: dict[str, dict] = {}
+    cursor = None
+    pages = 0
+    while pages < MAX_PAGES:
+        page = client.user_trades(
+            symbol, start_time=start_time_ms, end_time=end_time_ms,
+            from_id=cursor, limit=MAX_FILLS,
+        )
+        pages += 1
+        if not page:
+            return list(rows_by_id.values()), pages
+        ids = []
+        for row in page:
+            raw_id = row.get("id")
+            if raw_id is None or not str(raw_id).isdigit():
+                raise ValueError("fill page contains a missing or invalid trade ID; completeness cannot be proven")
+            ids.append(int(raw_id))
+            rows_by_id[str(raw_id)] = row
+        next_cursor = max(ids) + 1
+        if len(page) < MAX_FILLS:
+            return list(rows_by_id.values()), pages
+        if cursor is not None and next_cursor <= cursor:
+            raise ValueError("trade-ID pagination did not advance; refusing an incomplete report")
+        cursor = next_cursor
+    raise ValueError("fill history exceeded the safe pagination page limit; report is incomplete")
 
 
 def dec(value, field: str) -> Decimal:
@@ -141,8 +171,8 @@ def main() -> int:
                 raise ValueError("invalid contract multiplier")
 
             rates = client.commission_rate(symbol)
-            fills = client.user_trades(
-                symbol, start_time=start_time_ms, end_time=server_time_ms, limit=MAX_FILLS
+            fills, pages = fetch_complete_fill_window(
+                client, symbol, start_time_ms, server_time_ms
             )
             report["assets"][asset] = {
                 "status": "passed",
@@ -152,12 +182,9 @@ def main() -> int:
                     key: rate_to_bps(value) for key, value in rates.items()
                 },
                 "fills": summarize_fills(fills, multiplier),
-                "fill_window_may_be_truncated": len(fills) == MAX_FILLS,
-                "pagination_note": (
-                    "API returned the 1000-row limit; additional fills may exist and must be fetched by ID cursor."
-                    if len(fills) == MAX_FILLS else
-                    "Response was below the per-request limit; confirm account history retention in Toobit."
-                ),
+                "fill_pages_fetched": pages,
+                "fill_window_may_be_truncated": pages >= MAX_PAGES,
+                "pagination_note": "All returned pages were traversed by trade ID within the requested time window; exchange retention limits remain subject to Toobit policy.",
             }
         except Exception as exc:
             report["status"] = "partial"
