@@ -33,6 +33,9 @@ def test_predeclared_sensitivity_reports_all_variants_without_promotion():
     assert result["model_promotion"] is False
     assert result["execution_effect"] == "none_shadow_research_only"
     assert "candidate_threshold_audit" in result
+    assert result["candidate_threshold_audit"]["candidate_count_by_threshold"].keys() == {
+        "0.20", "0.25", "0.30", "0.50", "0.60", "0.65", "0.70", "0.80", "0.90", "1.00",
+    }
     for variant in result["variants"].values():
         assert set(variant["cost_sensitivity_bps"]) == {"2", "5"}
         two_bps = variant["cost_sensitivity_bps"]["2"]
@@ -89,3 +92,57 @@ def test_candidate_threshold_audit_rejects_unsorted_or_duplicate_thresholds():
         audit_candidate_thresholds((), thresholds=(Decimal("0.3"), Decimal("0.2")))
     with pytest.raises(ValueError, match="unique and ascending"):
         audit_candidate_thresholds((), thresholds=(Decimal("0.2"), Decimal("0.2")))
+
+
+
+def test_candidate_threshold_audit_separates_score_and_confidence_gates():
+    records = [
+        SimpleNamespace(
+            fusion=SimpleNamespace(
+                valid=True, score=Decimal("0.62"), confidence=Decimal("0.8"),
+                valid_channels=("trend", "volume"),
+            ),
+            gate=SimpleNamespace(phase="CANDIDATE"),
+        ),
+        SimpleNamespace(
+            fusion=SimpleNamespace(
+                valid=True, score=Decimal("-0.70"), confidence=Decimal("0.7"),
+                valid_channels=("trend", "volume"),
+            ),
+            gate=SimpleNamespace(phase="CANDIDATE"),
+        ),
+        SimpleNamespace(
+            fusion=SimpleNamespace(
+                valid=True, score=Decimal("0.95"), confidence=Decimal("0.4"),
+                valid_channels=("trend", "volume"),
+            ),
+            gate=SimpleNamespace(phase="OBSERVE"),
+        ),
+        SimpleNamespace(
+            fusion=SimpleNamespace(
+                valid=False, score=Decimal("0.99"), confidence=Decimal("1"),
+                valid_channels=(),
+            ),
+            gate=SimpleNamespace(phase="OBSERVE"),
+        ),
+    ]
+    result = audit_candidate_thresholds(
+        records,
+        thresholds=(Decimal("0.20"), Decimal("0.60"), Decimal("0.65"),
+                    Decimal("0.80"), Decimal("1.00")),
+    )
+    assert result["records"] == 4
+    assert result["fusion_valid_nonzero_scores"] == 3
+    assert result["eligible_nonzero_scores"] == 2
+    assert result["confidence_rejected_count"] == 1
+    assert result["candidate_count_by_threshold"] == {
+        "0.20": 2, "0.60": 2, "0.65": 1, "0.80": 0, "1.00": 0,
+    }
+    assert result["candidate_count_by_threshold_without_confidence"] == {
+        "0.20": 3, "0.60": 3, "0.65": 2, "0.80": 1, "1.00": 0,
+    }
+    assert result["absolute_score_quantiles"]["p50"] == "0.70"
+    assert result["confidence_quantiles"]["p50"] == "0.7"
+    assert result["gate_phase_counts"] == {"CANDIDATE": 2, "OBSERVE": 2}
+    assert result["valid_channel_combinations"] == {"trend+volume": 3}
+    assert result["threshold_changes_candidate_count"] is True

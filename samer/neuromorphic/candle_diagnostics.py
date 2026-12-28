@@ -61,6 +61,19 @@ def _summarize(report) -> dict:
 
 
 
+def _nearest_rank_quantiles(values: list[Decimal]) -> dict[str, str | None]:
+    if not values:
+        return {key: None for key in ("p10", "p25", "p50", "p75", "p90")}
+    ordered = sorted(values)
+    result = {}
+    for key, fraction in (("p10", Decimal("0.10")), ("p25", Decimal("0.25")),
+                          ("p50", Decimal("0.50")), ("p75", Decimal("0.75")),
+                          ("p90", Decimal("0.90"))):
+        rank = max(1, int((fraction * len(ordered)).to_integral_value(rounding="ROUND_CEILING")))
+        result[key] = str(ordered[rank - 1])
+    return result
+
+
 def audit_candidate_thresholds(
     records: Iterable[object],
     *,
@@ -69,7 +82,7 @@ def audit_candidate_thresholds(
     ),
     minimum_confidence: Decimal = Decimal("0.5"),
 ) -> dict:
-    """Measure how the gate threshold changes selection on identical replay scores.
+    """Separate score-threshold effects from confidence and evidence availability.
 
     Replays should be generated with candidate_threshold=0 so this audit sees
     the same underlying fusion scores for every tested threshold.
@@ -83,36 +96,68 @@ def audit_candidate_thresholds(
     if tuple(sorted(set(values))) != values:
         raise ValueError("candidate thresholds must be unique and ascending")
 
-    scores = []
+    valid_scores: list[Decimal] = []
+    eligible_scores: list[Decimal] = []
+    valid_confidences: list[Decimal] = []
+    gate_phase_counts: dict[str, int] = {}
+    channel_pair_counts: dict[str, int] = {}
+    confidence_rejected = 0
+    records_count = 0
+
     for record in records:
+        records_count += 1
+        gate = getattr(record, "gate", None)
+        phase = getattr(gate, "phase", "unavailable")
+        gate_phase_counts[phase] = gate_phase_counts.get(phase, 0) + 1
         fusion = record.fusion
         score = Decimal(str(fusion.score))
         confidence = Decimal(str(fusion.confidence))
-        if fusion.valid and score != 0 and confidence >= confidence_floor:
-            scores.append(abs(score))
+        if not fusion.valid or score == 0:
+            continue
+        valid_scores.append(abs(score))
+        valid_confidences.append(confidence)
+        channels = getattr(fusion, "valid_channels", ())
+        if channels:
+            label = "+".join(sorted(channels))
+            channel_pair_counts[label] = channel_pair_counts.get(label, 0) + 1
+        if confidence >= confidence_floor:
+            eligible_scores.append(abs(score))
+        else:
+            confidence_rejected += 1
 
     counts = {
-        str(threshold): sum(score >= threshold for score in scores)
+        str(threshold): sum(score >= threshold for score in eligible_scores)
+        for threshold in values
+    }
+    counts_without_confidence = {
+        str(threshold): sum(score >= threshold for score in valid_scores)
         for threshold in values
     }
     bands = {}
     previous = Decimal("0")
     for threshold in values:
         bands[f"({previous},{threshold})"] = sum(
-            previous <= score < threshold for score in scores
+            previous <= score < threshold for score in eligible_scores
         )
         previous = threshold
     return {
-        "eligible_nonzero_scores": len(scores),
-        "minimum_absolute_score": str(min(scores)) if scores else None,
-        "maximum_absolute_score": str(max(scores)) if scores else None,
+        "records": records_count,
+        "fusion_valid_nonzero_scores": len(valid_scores),
+        "eligible_nonzero_scores": len(eligible_scores),
+        "confidence_rejected_count": confidence_rejected,
+        "minimum_absolute_score": str(min(valid_scores)) if valid_scores else None,
+        "maximum_absolute_score": str(max(valid_scores)) if valid_scores else None,
+        "absolute_score_quantiles": _nearest_rank_quantiles(valid_scores),
+        "confidence_quantiles": _nearest_rank_quantiles(valid_confidences),
         "candidate_count_by_threshold": counts,
+        "candidate_count_by_threshold_without_confidence": counts_without_confidence,
         "score_band_counts": bands,
+        "gate_phase_counts": dict(sorted(gate_phase_counts.items())),
+        "valid_channel_combinations": dict(sorted(channel_pair_counts.items())),
         "threshold_changes_candidate_count": len(set(counts.values())) > 1,
         "minimum_confidence": str(confidence_floor),
-        "note": "Counts use identical fusion scores; confidence and fusion validity are held constant.",
+        "note": "Score thresholds are applied to identical valid fusion scores; confidence eligibility is reported separately.",
     }
-
 
 def evaluate_predeclared_sensitivity(
     candles: Iterable[HistoricalCandle],
@@ -140,7 +185,14 @@ def evaluate_predeclared_sensitivity(
     threshold_audit_records = replay_candles_shadow(
         events, config=ReplayConfig(volume_surge_ratio=Decimal("1.2"), candidate_threshold=Decimal("0")),
     )
-    threshold_audit = audit_candidate_thresholds(threshold_audit_records)
+    threshold_audit = audit_candidate_thresholds(
+        threshold_audit_records,
+        thresholds=(
+            Decimal("0.20"), Decimal("0.25"), Decimal("0.30"),
+            Decimal("0.50"), Decimal("0.60"), Decimal("0.65"),
+            Decimal("0.70"), Decimal("0.80"), Decimal("0.90"), Decimal("1.00"),
+        ),
+    )
 
     results = {}
     for name, parameters in PREDECLARED_VARIANTS.items():
