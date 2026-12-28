@@ -9,7 +9,7 @@ from samer.neuromorphic.adaptive_exit_simulation import (
 )
 
 
-def stream(count=45, signal_indices=(30, 32), spike_index=None, stop_index=None, gap_index=None):
+def stream(count=45, signal_indices=(30, 32), negative_indices=(), spike_index=None, stop_index=None, gap_index=None):
     candles, records = [], []
     for i in range(count):
         price = Decimal("96") if i == gap_index else Decimal("100")
@@ -21,7 +21,7 @@ def stream(count=45, signal_indices=(30, 32), spike_index=None, stop_index=None,
             high=high, low=low,
             close=price + Decimal("0.1"), volume=Decimal("10"),
         ))
-        score = Decimal("0.8") if i in signal_indices else Decimal("0")
+        score = (Decimal("-0.8") if i in negative_indices else Decimal("0.8")) if i in signal_indices or i in negative_indices else Decimal("0")
         records.append(SimpleNamespace(
             observed_at_ms=(i + 1) * 900_000,
             fusion=SimpleNamespace(score=score),
@@ -87,3 +87,11 @@ def test_stop_gap_fills_at_worse_open_not_stop_trigger():
     report = result["policies"]["atr_stop_1_5"]["overall"]["maker_maker"]
     assert report["exit_reasons"] == {"stop": 1}
     assert Decimal(report["average_gross_bps"]) == Decimal("-400")
+
+
+def test_signed_fusion_score_separates_long_and_short_groups():
+    candles, records = stream(signal_indices=(30,), negative_indices=(32,))
+    result = evaluate_adaptive_exit_policies(candles, records, policies=("fixed_8bar",))
+    groups = result["policies"]["fixed_8bar"]["direction"]
+    assert groups["LONG"]["maker_maker"]["trades"] == 1
+    assert groups["SHORT"]["maker_maker"]["trades"] == 1
