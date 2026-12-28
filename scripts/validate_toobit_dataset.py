@@ -47,13 +47,16 @@ def database_rows_to_klines(rows: list[dict], asset: str) -> list[list]:
 
 def validate_asset_rows(
     rows: list[dict], *, asset: str, expected_last_open_time_ms: int,
+    expected_symbol: str | None = None,
 ):
     """Require the exact recent 30-day window; gaps are never filled."""
     if len(rows) != TARGET_CANDLES:
         raise ValueError(f"expected {TARGET_CANDLES} recent candles, received {len(rows)}")
     symbols = {row.get("symbol") for row in rows}
     if len(symbols) != 1 or not all(isinstance(s, str) and s.endswith("-SWAP-USDT") for s in symbols):
-        raise ValueError("one verified linear USDT-M symbol is required")
+        raise ValueError("one linear USDT-M symbol is required")
+    if expected_symbol is not None and symbols != {expected_symbol}:
+        raise ValueError("stored symbol does not match active Toobit contract metadata")
     if any(row.get("interval") != INTERVAL for row in rows):
         raise ValueError("unexpected candle interval")
     klines = database_rows_to_klines(rows, asset)
@@ -119,11 +122,14 @@ class SupabaseReadOnly:
         return rows
 
 
-def prepare_asset(db: SupabaseReadOnly, asset: str, server_time_ms: int) -> dict:
+def prepare_asset(
+    db: SupabaseReadOnly, asset: str, server_time_ms: int, expected_symbol: str,
+) -> dict:
     expected_last = last_closed_open_time(server_time_ms)
     rows = db.recent_window(asset)
     report = validate_asset_rows(
         rows, asset=asset, expected_last_open_time_ms=expected_last,
+        expected_symbol=expected_symbol,
     )
     replay = replay_candles_shadow(report.candles, config=ReplayConfig())
     regimes = Counter(record.regime.label for record in replay)
@@ -157,6 +163,7 @@ def main() -> int:
     db = SupabaseReadOnly(url, key)
     exchange = ToobitReadOnlyClient(timeout=20)
     server_time = exchange.server_time()
+    contracts = exchange.eligible_contracts()
     summary = {
         "source": "Supabase Toobit public USDT-M OHLCV",
         "interval": INTERVAL,
@@ -168,7 +175,11 @@ def main() -> int:
     failures = 0
     for asset in ASSETS:
         try:
-            summary["assets"][asset] = prepare_asset(db, asset, server_time)
+            contract = contracts.get(asset) if isinstance(contracts, dict) else None
+            symbol = contract.get("symbol") if isinstance(contract, dict) else None
+            if not isinstance(symbol, str) or not symbol.endswith("-SWAP-USDT"):
+                raise ValueError("active linear USDT-M contract metadata is required")
+            summary["assets"][asset] = prepare_asset(db, asset, server_time, symbol)
         except Exception as exc:
             failures += 1
             summary["assets"][asset] = {
