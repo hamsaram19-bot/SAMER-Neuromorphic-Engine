@@ -36,3 +36,16 @@ The same 30-day sample is reused to compare the predeclared variants. This is an
 - 2/5 bps are assumptions, not verified Toobit fees or slippage.
 - Funding, spread, market impact, latency, liquidation and portfolio exposure are excluded.
 - Reusing one month for multiple variants creates selection risk; results must not be interpreted as proof of future profitability.
+
+
+## Fusion score and gate diagnostics
+
+The targeted report includes a separate audit built from one replay with the score threshold set to zero. It applies a fixed score-threshold grid (0.20, 0.25, 0.30, 0.50, 0.60, 0.65, 0.70, 0.80, 0.90, 1.00) to identical valid fusion scores. It reports score quantiles, confidence quantiles, valid versus confidence-eligible score counts, gate phase counts, and valid evidence-channel combinations.
+
+This separates three effects that must not be conflated:
+
+1. **Fusion validity / evidence availability:** whether enough current, valid channels exist.
+2. **Minimum confidence:** whether the fusion confidence meets the separate confidence floor (currently 0.50).
+3. **Candidate score threshold:** whether the absolute fusion score reaches the selected threshold.
+
+In the 2026-12-28 manual benchmark, TRX had 721 confidence-eligible valid nonzero scores and XAU had 918. Their minimum absolute scores were approximately 0.6200 and 0.6253 respectively; consequently 0.20/0.25/0.30 all produced identical counts. This shows those three score thresholds were non-binding on that sample. The expanded threshold grid is diagnostic only: it does not change ReplayConfig defaults, production settings, or execution behavior.
