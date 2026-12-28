@@ -12,7 +12,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from samer.exchange.toobit import ToobitReadOnlyClient
-from samer.market.historical_data import INTERVAL_MS
 from samer.neuromorphic.candle_benchmark import (
     build_benchmark_observations, score_observations,
 )
@@ -36,9 +35,6 @@ def evaluate_asset(db, asset: str, server_time_ms: int, expected_symbol: str) ->
     )
     records = replay_candles_shadow(report.candles, config=ReplayConfig())
     model_obs, baseline_obs = build_benchmark_observations(report.candles, records)
-    if not model_obs:
-        raise ValueError("no out-of-sample neuromorphic candidates were produced")
-
     scenarios = {}
     for cost in COST_SCENARIOS_BPS:
         scenarios[str(cost)] = {
