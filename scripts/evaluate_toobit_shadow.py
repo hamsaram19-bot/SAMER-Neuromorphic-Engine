@@ -23,14 +23,28 @@ from scripts.validate_toobit_dataset import (
     ASSETS, INTERVAL, TARGET_CANDLES, SupabaseReadOnly,
     last_closed_open_time, validate_asset_rows,
 )
+from samer.market.historical_data import INTERVAL_MS
 
 COST_SCENARIOS_BPS = (Decimal("0"), Decimal("2"), Decimal("5"))
 
 
 def evaluate_asset(db, asset: str, server_time_ms: int, expected_symbol: str) -> dict:
     rows = db.recent_window(asset)
+    if len(rows) != TARGET_CANDLES:
+        raise ValueError(f"expected {TARGET_CANDLES} recent candles, received {len(rows)}")
+    latest_open = max(int(row["open_time_ms"]) for row in rows)
+    latest_closed_open = last_closed_open_time(server_time_ms)
+    if latest_open > latest_closed_open:
+        raise ValueError("database contains a candle newer than the latest fully closed Toobit candle")
+    age_minutes = (
+        server_time_ms - (latest_open + INTERVAL_MS[INTERVAL])
+    ) / 60_000
+    # The collector and this hourly benchmark are separate scheduled workflows.
+    # Allow one delayed 15m collector cycle, but reject older or future data.
+    if age_minutes < 0 or age_minutes >= 30:
+        raise ValueError("latest completed candle is more than 30 minutes stale")
     report = validate_asset_rows(
-        rows, asset=asset, expected_last_open_time_ms=last_closed_open_time(server_time_ms),
+        rows, asset=asset, expected_last_open_time_ms=latest_open,
         expected_symbol=expected_symbol,
     )
     records = replay_candles_shadow(report.candles, config=ReplayConfig())
@@ -59,6 +73,7 @@ def evaluate_asset(db, asset: str, server_time_ms: int, expected_symbol: str) ->
         "symbol": report.symbol,
         "interval": INTERVAL,
         "candles": len(report.candles),
+        "latest_completed_candle_age_minutes": round(age_minutes, 2),
         "warmup_bars": 32,
         "evaluated_bars": TARGET_CANDLES - 33,
         "neuromorphic_candidate_count": len(model_obs),
