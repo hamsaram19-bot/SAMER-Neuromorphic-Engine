@@ -82,7 +82,7 @@ class SupabaseReadOnly:
             "select": SELECT,
             "asset": f"eq.{asset}",
             "interval": f"eq.{INTERVAL}",
-            "order": "open_time_ms.asc",
+            "order": "open_time_ms.desc",
         })
         request = Request(
             self.base + "?" + query,
@@ -115,6 +115,7 @@ class SupabaseReadOnly:
             rows.extend(page)
             if len(page) < requested:
                 break
+        rows.sort(key=lambda row: int(row["open_time_ms"]))
         return rows
 
 
