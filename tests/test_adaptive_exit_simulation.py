@@ -9,10 +9,10 @@ from samer.neuromorphic.adaptive_exit_simulation import (
 )
 
 
-def stream(count=45, signal_indices=(30, 32), spike_index=None, stop_index=None):
+def stream(count=45, signal_indices=(30, 32), spike_index=None, stop_index=None, gap_index=None):
     candles, records = [], []
     for i in range(count):
-        price = Decimal("100")
+        price = Decimal("96") if i == gap_index else Decimal("100")
         high = price + (Decimal("3") if i == spike_index else Decimal("1"))
         low = price - (Decimal("5") if i == stop_index else Decimal("1"))
         candles.append(HistoricalCandle(
@@ -77,3 +77,13 @@ def test_same_bar_stop_and_target_uses_conservative_stop_first():
     report = result["policies"]["atr_bracket_1_0x1_5"]["overall"]["maker_maker"]
     assert report["exit_reasons"] == {"stop": 1}
     assert Decimal(report["average_gross_bps"]) == Decimal("-200")
+
+
+def test_stop_gap_fills_at_worse_open_not_stop_trigger():
+    candles, records = stream(signal_indices=(30,), stop_index=31, gap_index=31)
+    result = evaluate_adaptive_exit_policies(
+        candles, records, policies=("atr_stop_1_5",),
+    )
+    report = result["policies"]["atr_stop_1_5"]["overall"]["maker_maker"]
+    assert report["exit_reasons"] == {"stop": 1}
+    assert Decimal(report["average_gross_bps"]) == Decimal("-400")
