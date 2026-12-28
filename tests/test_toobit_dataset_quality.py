@@ -71,7 +71,7 @@ def test_latest_candle_must_match_latest_closed_exchange_candle():
     step = INTERVAL_MS["15m"]
     last = 1_800_000_000_000 // step * step - step
     first = last - (TARGET_CANDLES - 1) * step
-    with pytest.raises(ValueError, match="latest fully closed"):
+    with pytest.raises(ValueError, match="30-day window boundary"):
         validate_asset_rows(_rows(first), asset="BTC", expected_last_open_time_ms=last + step)
 
 
