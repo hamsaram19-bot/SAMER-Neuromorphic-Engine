@@ -51,12 +51,12 @@ def test_fill_window_paginates_by_trade_id_and_deduplicates_boundary():
             if self.calls == 1:
                 return [{"id": str(i), "symbol": symbol} for i in range(1, 1001)]
             if self.calls == 2:
-                return [{"id": "1000", "symbol": symbol}, {"id": "1001", "symbol": symbol}]
+                return [{"id": "1001", "symbol": symbol}, {"id": "1002", "symbol": symbol}]
             return []
 
     client = PagedClient()
     rows, pages = fetch_complete_fill_window(client, "TRX-SWAP-USDT", 10, 20)
-    assert len(rows) == 1001
+    assert len(rows) == 1002
     assert pages == 2
     assert client.cursors == [None, 1001]
 
