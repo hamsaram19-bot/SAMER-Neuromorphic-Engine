@@ -1,43 +1,36 @@
 # Prospective Shadow Holdout Protocol
 
-## Why the current 30-day sample is not a holdout
+## Locked design
 
-The 30-day Toobit OHLCV window has already been inspected in prior benchmark and
-parameter-sensitivity runs. Splitting that same window into earlier and later
-segments now would not create an untouched holdout: the later candles have
-already influenced human review and research decisions. The current workflow
-must therefore label those results exploratory, not confirmatory.
+The confirmatory holdout is a separate append-only dataset for TRX and XAU, 15-minute candles, with 672 contiguous candles (7 full days) required for each asset. It is not read from or written into the rolling `toobit_ohlcv` table.
 
-## Freeze-before-collect protocol
+The first successful manual collector run creates a one-row manifest containing the exact GitHub commit SHA, SHA-256 of the frozen holdout config, UTC start time, and first eligible candle open time. The first eligible candle opens at the next 15-minute boundary after the manifest is created, so no candle already in progress at freeze time is included. Later collector runs must use exactly the same commit and config hash. A code/config change causes collection to stop rather than silently mixing versions.
 
-A future confirmatory evaluation must use candles that close only after all of
-the following have been recorded in a reviewed commit:
+## Integrity controls
 
-1. The exact model/replay configuration and code commit SHA.
-2. The asset universe and 15-minute interval.
-3. The predeclared cost scenarios and evaluation metrics.
-4. The holdout start timestamp in UTC, strictly later than the freeze commit.
-5. A minimum collection period of seven complete days (672 contiguous 15-minute
-   candles per asset), with no gap filling or fabricated observations.
+- Dedicated Supabase tables, separate from the rolling 30-day dataset.
+- Primary key `(asset, interval, open_time_ms)`.
+- RLS enabled; access restricted to service_role.
+- Database triggers reject UPDATE and DELETE on both manifest and candle records.
+- Collector uses INSERT with duplicate-ignore only; no upsert/update.
+- Missing candles, gaps, stale data, changed commit, or changed config are reported as failures; no synthetic candles.
+- No evaluator reads the holdout while it is accumulating. Evaluation is enabled only after both assets have 672 contiguous candles and the collection period is complete.
 
-Do not inspect holdout performance, change parameters, or select assets while
-the holdout is accumulating. If the dataset is incomplete, report it as
-incomplete and wait; do not silently shorten the period. After the period is
-complete, evaluate once against the frozen configuration and preserve the
-result with the configuration SHA and exact timestamp range.
+## Frozen evaluation policy
 
-If any parameter or evaluation rule changes after the holdout start, that
-period is no longer untouched. Freeze a new configuration and collect a new
-future period.
+- Assets: TRX and XAU only.
+- Interval: 15m.
+- Minimum: 672 contiguous completed candles per asset.
+- Frozen score thresholds: 0.25, 0.65, 0.70, 0.80, 0.90, 1.00.
+- Confidence floor: 0.50.
+- Volume surge ratio: 1.20.
+- Warmup: 32 bars; walk-forward test window: 96 bars.
+- Cost sensitivity: 2 and 5 bps (assumptions, not verified exchange costs).
+- Metrics: candidate count/rate, post-cost win rate, total/average net bps, max drawdown, positive fold count/ratio, median fold net.
+- One evaluation only, after completion. No parameter tuning or asset selection while accruing.
 
-## Current implementation boundary
+The exact code SHA, config hash, UTC start/end and candle boundaries are recorded in the manifest/evaluation artifact. If the code or config changes, this holdout is invalidated and must not be used as confirmatory evidence.
 
-The current 30-day rolling table does not preserve a dedicated immutable
-prospective lockbox. This PR adds score-threshold auditability but does not
-claim to create or evaluate a future holdout. A future implementation should
-persist the holdout boundary and immutable evaluation artifact separately from
-the rolling collector window, with explicit retention and access controls.
+## Scope
 
-All work described here is research-only: no orders, no database writes from
-the evaluator, no model training, no parameter promotion, and no execution
-gating.
+Research-only. No Toobit private credentials, orders, trade execution, model training, model promotion, or modifications to the rolling OHLCV table.
