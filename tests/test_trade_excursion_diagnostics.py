@@ -81,9 +81,19 @@ def test_diagnostics_reject_misaligned_streams_and_invalid_parameters():
 
 def test_diagnostics_exclude_signals_without_future_candles():
     candles, records = make_stream()
+    records = list(records)
+    records[-1] = SimpleNamespace(
+        observed_at_ms=60 * 900_000,
+        fusion=SimpleNamespace(score=Decimal("0.8")),
+        gate=SimpleNamespace(phase="CANDIDATE"),
+        regime=SimpleNamespace(label="uptrend"),
+        features=SimpleNamespace(return_bps=Decimal("12")),
+    )
     result = evaluate_trade_excursion_diagnostics(
         candles, records, horizons=(8,), delays=(1,),
     )
-    assert result["coverage"]["delay_1_horizon_8"]["eligible_signals"] == 4
-    assert result["coverage"]["delay_1_horizon_8"]["evaluated"] == 4
-    assert result["coverage"]["delay_1_horizon_8"]["skipped_insufficient_future_data"] == 0
+    coverage = result["coverage"]["delay_1_horizon_8"]
+    assert coverage["eligible_signals"] == 5
+    assert coverage["evaluated"] == 4
+    assert coverage["skipped_insufficient_future_data"] == 1
+    assert result["coverage"]["total_skipped_across_delay_horizon_pairs"] == 1
