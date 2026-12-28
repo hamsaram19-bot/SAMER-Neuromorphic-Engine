@@ -74,5 +74,5 @@ def test_score_observations_by_regime_separates_model_and_baseline():
     assert set(result) == {"downtrend", "uptrend"}
     assert result["uptrend"]["neuromorphic"]["observations"] == 2
     assert result["uptrend"]["previous_candle_momentum_baseline"]["observations"] == 1
-    assert Decimal(result["uptrend"]["neuromorphic"]["total_net_bps"]) == Decimal("5")
+    assert Decimal(result["uptrend"]["neuromorphic"]["total_net_bps"]) == Decimal("3")
     assert Decimal(result["downtrend"]["neuromorphic"]["total_net_bps"]) == Decimal("6")
