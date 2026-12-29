@@ -25,6 +25,6 @@ jobs:
           python-version: "3.11"
       - name: Check scheduled collector health and maintain one alert issue
         env:
-          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
-          GITHUB_REPOSITORY: \${{ github.repository }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         run: python scripts/monitor_toobit_collectors.py
