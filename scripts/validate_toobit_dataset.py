@@ -122,11 +122,28 @@ class SupabaseReadOnly:
         return rows
 
 
+def validate_latest_candle_freshness(rows: list[dict], server_time_ms: int) -> float:
+    """Check freshness before window length/boundary checks to report the primary failure."""
+    if not rows:
+        raise ValueError("latest completed candle is missing; no recent candles were returned")
+    try:
+        latest_open_time_ms = int(rows[-1]["open_time_ms"])
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("latest completed candle timestamp is missing or invalid") from None
+    age_minutes = (
+        server_time_ms - (latest_open_time_ms + INTERVAL_MS[INTERVAL])
+    ) / 60_000
+    if age_minutes < 0 or age_minutes >= 15:
+        raise ValueError("latest completed candle age is outside the expected 15-minute boundary")
+    return round(age_minutes, 2)
+
+
 def prepare_asset(
     db: SupabaseReadOnly, asset: str, server_time_ms: int, expected_symbol: str,
 ) -> dict:
     expected_last = last_closed_open_time(server_time_ms)
     rows = db.recent_window(asset)
+    age_minutes = validate_latest_candle_freshness(rows, server_time_ms)
     report = validate_asset_rows(
         rows, asset=asset, expected_last_open_time_ms=expected_last,
         expected_symbol=expected_symbol,
@@ -134,9 +151,6 @@ def prepare_asset(
     replay = replay_candles_shadow(report.candles, config=ReplayConfig())
     regimes = Counter(record.regime.label for record in replay)
     valid = sum(1 for record in replay if record.regime.valid)
-    age_minutes = (server_time_ms - (report.last_open_time_ms + INTERVAL_MS[INTERVAL])) / 60_000
-    if age_minutes < 0 or age_minutes >= 15:
-        raise ValueError("latest completed candle age is outside the expected 15-minute boundary")
     return {
         "status": "passed",
         "asset": asset,
