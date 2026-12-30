@@ -16,7 +16,7 @@ from urllib.request import Request, urlopen
 
 API = "https://api.github.com"
 ISSUE_TITLE = "Automation watchdog: Toobit collectors stale"
-MAX_AGE_MINUTES = 45
+MAX_AGE_MINUTES = 20
 COLLECTORS = (
     ("Prospective holdout collector", "collect-prospective-toobit-holdout.yml"),
     ("General OHLCV collector", "collect-toobit-supabase.yml"),
@@ -57,6 +57,7 @@ def build_report(results: list[dict], now: datetime) -> str:
         "",
         f"Checked at: {now.astimezone(timezone.utc).isoformat()}",
         f"Staleness threshold: {MAX_AGE_MINUTES} minutes",
+        "Expected collection/watchdog cadence: every 5 minutes (GitHub schedules are best-effort).",
         "",
     ]
     for item in results:
@@ -67,6 +68,7 @@ def build_report(results: list[dict], now: datetime) -> str:
         "",
         "This watchdog reads GitHub Actions metadata only. It does not repair or modify datasets,",
         "call Toobit, access Supabase, deploy application code, or submit orders.",
+        "The collectors retry transient failures up to three times and resume from their stored cursor.",
         "A healthy watchdog schedule does not guarantee that GitHub itself will never delay scheduled events.",
     ])
     return "\n".join(lines)
