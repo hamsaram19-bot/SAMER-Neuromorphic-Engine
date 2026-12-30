@@ -3,7 +3,7 @@ name: collect-prospective-toobit-holdout
 on:
   workflow_dispatch:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "*/5 * * * *"
 
 permissions:
   contents: read
@@ -25,10 +25,21 @@ jobs:
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: test -n "$SUPABASE_SERVICE_ROLE_KEY"
-      - name: Append only new closed candles to frozen holdout
+      - name: Retry append-only collection for transient failures
         env:
           SUPABASE_URL: https://gdtukzkgscijhxqscfjf.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GITHUB_SHA: ${{ github.sha }}
           HOLDOUT_INITIALIZE: ${{ github.event_name == 'workflow_dispatch' }}
-        run: python scripts/collect_prospective_holdout.py
+        run: |
+          for attempt in 1 2 3; do
+            if python scripts/collect_prospective_holdout.py; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Collection attempt $attempt failed; retrying in 20 seconds."
+              sleep 20
+            fi
+          done
+          echo "Holdout collection failed after 3 attempts."
+          exit 1
