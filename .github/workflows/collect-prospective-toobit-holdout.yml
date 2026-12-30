@@ -17,7 +17,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # Run the collector from its immutable experiment snapshot, not the moving default branch.
       - uses: actions/checkout@v4
+        with:
+          ref: 40d49a359fbbbd7f6d34f0212bd10fce4287b2f1
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -29,7 +32,7 @@ jobs:
         env:
           SUPABASE_URL: https://gdtukzkgscijhxqscfjf.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_SHA: 40d49a359fbbbd7f6d34f0212bd10fce4287b2f1
           HOLDOUT_INITIALIZE: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
           for attempt in 1 2 3; do
