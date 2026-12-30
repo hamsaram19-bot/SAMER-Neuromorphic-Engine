@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from scripts.monitor_toobit_collectors import assess_run, build_report
+from scripts.monitor_toobit_collectors import MAX_AGE_MINUTES, assess_run, build_report
 
 
 class CollectorWatchdogTests(unittest.TestCase):
@@ -18,6 +18,9 @@ class CollectorWatchdogTests(unittest.TestCase):
             "html_url": "https://github.com/example/repo/actions/runs/123",
         }
 
+    def test_watchdog_threshold_matches_five_minute_cadence(self):
+        self.assertEqual(MAX_AGE_MINUTES, 20)
+
     def test_recent_success_is_healthy(self):
         result = assess_run("collector", self.run_record(), self.now)
         self.assertEqual(result["state"], "healthy")
@@ -26,9 +29,13 @@ class CollectorWatchdogTests(unittest.TestCase):
         result = assess_run("collector", None, self.now)
         self.assertEqual(result["state"], "missing")
 
-    def test_old_success_is_stale(self):
-        result = assess_run("collector", self.run_record(minutes_ago=46), self.now)
+    def test_success_older_than_twenty_minutes_is_stale(self):
+        result = assess_run("collector", self.run_record(minutes_ago=21), self.now)
         self.assertEqual(result["state"], "stale")
+
+    def test_success_exactly_at_threshold_is_healthy(self):
+        result = assess_run("collector", self.run_record(minutes_ago=20), self.now)
+        self.assertEqual(result["state"], "healthy")
 
     def test_failed_run_is_reported_immediately(self):
         result = assess_run(
@@ -41,17 +48,18 @@ class CollectorWatchdogTests(unittest.TestCase):
     def test_recent_in_progress_run_is_healthy_during_grace_window(self):
         result = assess_run(
             "collector",
-            self.run_record(minutes_ago=20, status="in_progress", conclusion=None),
+            self.run_record(minutes_ago=19, status="in_progress", conclusion=None),
             self.now,
         )
         self.assertEqual(result["state"], "healthy")
 
-    def test_report_contains_collector_status(self):
+    def test_report_contains_collector_status_and_recovery_behavior(self):
         item = assess_run("collector", None, self.now)
         report = build_report([item], self.now)
         self.assertIn("collector", report)
         self.assertIn("missing", report)
-        self.assertIn("does not", report)
+        self.assertIn("three times", report)
+        self.assertIn("best-effort", report)
 
 
 if __name__ == "__main__":

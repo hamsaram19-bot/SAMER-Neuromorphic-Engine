@@ -2,7 +2,7 @@ name: collect-toobit-supabase
 
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -26,8 +26,19 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           test -n "$SUPABASE_SERVICE_ROLE_KEY"
-      - name: Collect and persist Toobit 15m candles
+      - name: Retry public OHLCV collection for transient failures
         env:
           SUPABASE_URL: https://gdtukzkgscijhxqscfjf.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: python scripts/collect_toobit_to_supabase.py
+        run: |
+          for attempt in 1 2 3; do
+            if python scripts/collect_toobit_to_supabase.py; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Collection attempt $attempt failed; retrying in 20 seconds."
+              sleep 20
+            fi
+          done
+          echo "OHLCV collection failed after 3 attempts."
+          exit 1
