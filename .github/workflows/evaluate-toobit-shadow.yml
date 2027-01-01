@@ -2,7 +2,8 @@ name: evaluate-toobit-shadow
 
 on:
   schedule:
-    - cron: "23 * * * *"
+# Keep the hourly read-only benchmark away from the start of the hour.
+    - cron: "37 * * * *"
   workflow_dispatch:
 
 permissions:
