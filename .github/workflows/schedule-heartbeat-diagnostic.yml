@@ -1,0 +1,27 @@
+name: schedule-heartbeat-diagnostic
+
+on:
+  schedule:
+    - cron: "13,28,43,58 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: schedule-heartbeat-diagnostic
+  cancel-in-progress: false
+
+jobs:
+  heartbeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Report scheduler heartbeat
+        shell: bash
+        run: |
+          echo "schedule_heartbeat=true"
+          echo "event=${GITHUB_EVENT_NAME}"
+          echo "ref=${GITHUB_REF}"
+          echo "sha=${GITHUB_SHA}"
+          echo "run_id=${GITHUB_RUN_ID}"
+          echo "observed_utc=$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
