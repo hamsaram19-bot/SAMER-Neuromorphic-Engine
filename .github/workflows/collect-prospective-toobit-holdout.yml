@@ -3,7 +3,8 @@ name: collect-prospective-toobit-holdout
 on:
   workflow_dispatch:
   schedule:
-    - cron: "3-58/5 * * * *"
+# Offset from the main collector and away from the top of the hour.
+    - cron: "9-56/5 * * * *"
 
 permissions:
   contents: read

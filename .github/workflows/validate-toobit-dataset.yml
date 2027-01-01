@@ -2,7 +2,8 @@ name: validate-toobit-dataset
 
 on:
   schedule:
-    - cron: "7 * * * *"
+# Run hourly after the benchmark window, away from the start of the hour.
+    - cron: "42 * * * *"
   workflow_dispatch:
 
 permissions:
